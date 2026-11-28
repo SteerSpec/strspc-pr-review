@@ -23,6 +23,12 @@ It approves on Copilot's verdict, or, for promotion and release PRs, when its ga
 file that wasn't already reviewed or owned by release-please. Neither is a human reviewer. It never
 merges. For where to keep human review, see [Responsible use](docs/responsible-use.md).
 
+It trusts green checks without knowing what they ran. A check from a `pull_request` workflow runs the
+PR's own copy of that workflow, so the PR it gates can rewrite it. Set `protected-paths` to cover
+`.github/workflows/**`, `.github/actions/**` and the files those workflows run or read, or anyone who
+can push a branch can get an approval with no real checks. See
+[Checks the PR can rewrite](docs/protected-paths.md#checks-the-pr-can-rewrite).
+
 ## Install
 
 ### Prerequisites

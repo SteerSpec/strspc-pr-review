@@ -88,7 +88,9 @@ inputs:
     required: false
     default: ''
     description: >-
-      Comma-separated globs, e.g. 'rules/**,.strspc/**'. A PR changing any file
+      Comma-separated globs, e.g.
+      '.github/workflows/**,.github/actions/**,rules/**,.strspc/**' (a PR can
+      otherwise rewrite the checks it is gated on). A PR changing any file
       that matches one (a rename counts by its old and new name) is handled by
       protected-paths-mode, before every other rule, the rounds threshold and
       rounds-by-type 0 included. Promotion and release PRs are not gated. Empty

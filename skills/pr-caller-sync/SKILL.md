@@ -70,7 +70,7 @@ The rollout showed these differ per repo and are the usual cause of a caller tha
   private ones. So is the sweep's `schedule:`, at about a minute per tick: keep it hourly, or delete
   `schedule:` and keep `workflow_dispatch:` on a private repo that must save minutes.
 - **`protected-paths`** — check `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS` as this repo sees it
-  (`gh api repos/<owner>/<repo>/actions/organization-variables` and `gh variable list --repo`). If it
+  (`gh api repos/<owner>/<repo>/actions/organization-variables` and `gh variable list --repo <owner>/<repo>`). If it
   doesn't cover `.github/workflows/**`, `.github/actions/**` and the files that repo's gating
   workflows run or read (scripts, manifests, lockfiles, linter configs), say so in the PR body and
   suggest a value: without it the PR can rewrite the checks the action counts.

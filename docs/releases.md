@@ -47,4 +47,25 @@ Title types set the version:
 | Rule-only change | `chore(rules):` | no release |
 
 `@v1` always points at the latest `v1.x` release, so pinning it receives patches and
-backward-compatible features automatically. Pin an exact `@vX.Y.Z` to upgrade manually.
+backward-compatible features automatically. The release workflow moves it with a forced
+update of the tag.
+
+## Pinning
+
+| Reference | Moves? |
+| --------- | ------ |
+| `@v1` | Yes, on every `v1.x` release, by design |
+| `@vX.Y.Z` | No: the `release-tags-immutable` tag ruleset blocks updating or deleting `v*.*.*` tags. A repo admin can still lift it, and GitHub's immutable-releases setting is off |
+| `@<commit SHA>` | Never |
+
+A caller hands the action a bot token that can approve PRs, so whatever the reference
+resolves to runs with that token. To review every upgrade and depend on nothing that can
+move, pin a commit SHA with the version in a comment, and let Dependabot's
+`github-actions` ecosystem bump it:
+
+```yaml
+- uses: SteerSpec/strspc-pr-review@394e1d5fc6f4ab39e284ffcfd13bfa87b38057b0 # v1.12.2
+```
+
+Take the SHA from `git rev-list -n1 vX.Y.Z` or the release page. strspc-pr-approval
+pins this way.

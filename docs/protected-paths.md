@@ -37,7 +37,8 @@ and `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_ALLOWED`.
 ## Checks the PR can rewrite
 
 The action approves once every check on the PR's head has passed, but it can't tell what a check
-tested. A workflow triggered by `pull_request` runs its definition from the PR's own head. So a PR can
+tested. A workflow triggered by `pull_request`, or by `push` to the PR's branch, runs its definition
+from the PR's own head, and its checks land on that commit. So a PR can
 turn a gating job into a step that always passes, or delete the workflow. With `allow-no-checks: true`,
 a PR that leaves no checks at all passes too. Copilot is no backstop: once `rounds-threshold` rounds
 have run, its comments no longer block. Unprotected, anyone who can push a branch can get a bot

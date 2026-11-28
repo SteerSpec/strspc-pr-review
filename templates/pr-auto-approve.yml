@@ -261,8 +261,8 @@ jobs:
           # every party is on the allowed logins, 'approve' always applies them.
           # Promotion and release PRs are not gated.
           # The checks this action counts come from workflows that run the PR's
-          # own copy (on: pull_request), so a PR can make them pass by editing
-          # them. Protect at least
+          # own copy (on: pull_request, or on: push to its branch), so a PR can
+          # make them pass by editing them. Protect at least
           #   '.github/workflows/**,.github/actions/**,rules/**,.strspc/**'
           # plus the scripts, manifests, lockfiles and linter configs those
           # workflows run or read. See docs/protected-paths.md in this repo.

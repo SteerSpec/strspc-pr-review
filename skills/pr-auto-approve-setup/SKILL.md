@@ -198,7 +198,8 @@ Every PR afterwards is automatic. Verify with the **second** PR, not the first.
 
 ### Protect the files the checks depend on
 
-The action counts green checks, and a `pull_request` workflow runs the PR's own copy, so a PR can make
+The action counts green checks, and a `pull_request` workflow (or a `push` workflow on the PR's branch)
+runs the PR's own copy, so a PR can make
 its checks pass by editing them. Unless the repo has a reason not to, set
 `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS` to `.github/workflows/**,.github/actions/**,rules/**,.strspc/**`
 plus what that repo's gating workflows run or read: scripts, package manifests and lockfiles, linter

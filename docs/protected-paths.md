@@ -55,9 +55,12 @@ Protect everything a gating check depends on:
 | Files they read as config | package manifests and lockfiles (`package.json`, `package-lock.json`, `go.mod`, `go.sum`), linter configs, `.strspc/**` |
 | The policy a check enforces | `rules/**` |
 
-Globs support `*` and `**` only, with no braces, so list each name. The cost is that every PR touching
-these files waits for a human, including Dependabot's `github-actions` bumps and caller re-syncs. A
-required status check doesn't help here: it only requires that the check passes, not what it ran.
+Globs support `*` and `**` only, with no braces, so list each name. Use `manual`, or `allowlist` with
+only parties you trust to edit CI. `approve` applies the normal rules to these PRs and so protects
+nothing here. The cost: in `manual`, every PR touching these files waits for a human, including
+Dependabot's `github-actions` bumps and caller re-syncs. In `allowlist`, only the PRs with a party
+not on the list wait. A required status check doesn't help here: it only requires that the check
+passes, not what it ran.
 
 The parties are the PR author and every commit's author and committer, matched by login without `@`
 and ignoring case. A commit with no linked GitHub account isn't allowed, and `web-flow` as committer

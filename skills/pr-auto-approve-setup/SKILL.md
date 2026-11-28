@@ -202,8 +202,10 @@ The action counts green checks, and a `pull_request` workflow runs the PR's own 
 its checks pass by editing them. Unless the repo has a reason not to, set
 `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS` to `.github/workflows/**,.github/actions/**,rules/**,.strspc/**`
 plus what that repo's gating workflows run or read: scripts, package manifests and lockfiles, linter
-configs. Read the workflows to list them. Globs take `*` and `**` only. Tell the user the cost: those
-PRs, Dependabot `github-actions` bumps included, wait for a human. See
+configs. Read the workflows to list them. Globs take `*` and `**` only. Keep the mode `manual`, or
+`allowlist` with only parties trusted to edit CI: `approve` protects nothing here. Tell the user the
+cost: in `manual` those PRs, Dependabot `github-actions` bumps included, wait for a human; in
+`allowlist` only those with a party not on the list do. See
 `docs/protected-paths.md#checks-the-pr-can-rewrite`.
 
 ### Repos with no PR-time CI

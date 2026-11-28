@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.3](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.2...v1.12.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* guard the caller template's check_run branch against fork PRs ([#227](https://github.com/SteerSpec/strspc-pr-review/issues/227)) ([ec96751](https://github.com/SteerSpec/strspc-pr-review/commit/ec9675113671b669a1b00530307ced9f95478be4))
+* name actions: read when the workflow-run lookup is refused ([#226](https://github.com/SteerSpec/strspc-pr-review/issues/226)) ([70eeeb2](https://github.com/SteerSpec/strspc-pr-review/commit/70eeeb2532c0011e73b76f7a92e9bfb532cefc9e))
+
 ## [1.12.2](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.1...v1.12.2) (2026-11-27)
 
 

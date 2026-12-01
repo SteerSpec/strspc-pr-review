@@ -89,8 +89,9 @@ What it costs:
 - **More PRs wait for a human:** every PR changing a workflow or a local action, Dependabot
   `github-actions` bumps and caller re-syncs included. In `allowlist`, only those with a party not on
   the list.
-- **Every PR is compared.** Each PR that is not a promotion or release costs one file comparison, and
-  an approval resting on it re-reads the merge base before and after approving.
+- **Every PR is compared.** In `manual` and `allowlist`, each PR that is not a promotion or release
+  costs one file comparison, and an approval resting on it re-reads the merge base before and after
+  approving. `approve`, like `off`, makes no comparison.
 - **Large PRs wait.** A PR of 300 or more files, or one with no merge base, can't be shown not to touch
   a workflow, so it waits in `manual` and `allowlist`.
 - **Promotions can stall.** With `promotion-branches`, a promotion is approved only when every PR it

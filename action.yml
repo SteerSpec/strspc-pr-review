@@ -125,10 +125,10 @@ inputs:
       check from a pull_request workflow runs the definition on the PR's own
       head, so a PR changing those files can rewrite the checks this action
       counts. 'off' (or 'false') removes them. An empty or unknown value means
-      'on'. While
-      on, every PR that is not a promotion or release PR costs one file
-      comparison, and one whose files cannot be completely listed (300 or more)
-      waits in manual and allowlist.
+      'on'. While on in manual or allowlist mode, every PR that is not a
+      promotion or release PR costs one file comparison, and one whose files
+      cannot be completely listed (300 or more) waits. Mode 'approve' skips
+      the comparison and the protection.
   copilot-clean-on:
     required: false
     default: 'verdict'

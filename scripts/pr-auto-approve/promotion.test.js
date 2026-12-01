@@ -323,8 +323,12 @@ test('checkProvenance: a list without the evaluated head fails', async () => {
 
 // -- Through decide --------------------------------------------------------
 
+// Routing only: the fake has no compare endpoint, so the built-in workflow
+// protection, which compares the files of every PR that is not routed, is off.
+const ROUTING_ONLY = { AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: 'off' };
+
 test('unset: a promotion PR takes the Copilot path as before', async () => {
-  const out = await run({ branches: '' });
+  const out = await run({ branches: '', env: ROUTING_ONLY });
   assert.equal(out.decision, 'skip');
   assert.equal(out.reason, 'no Copilot review yet');
   assert.equal(out.calls.listCommits, 0);
@@ -333,6 +337,11 @@ test('unset: a promotion PR takes the Copilot path as before', async () => {
 // Promotions carry changes already gated one PR at a time into the head branch,
 // so protected-paths does not apply to them. The fake has no compare endpoint, so
 // a comparison would fail the run.
+test('approve: the built-in workflow protection does not gate a promotion', async () => {
+  const out = await run({});
+  assert.equal(out.decision, 'approved', out.reason);
+});
+
 test('approve: protected-paths does not gate a promotion', async () => {
   const out = await run({
     env: { AUTO_APPROVE_PROTECTED_PATHS: 'rules/**', AUTO_APPROVE_PROTECTED_PATHS_MODE: 'manual' },
@@ -356,7 +365,7 @@ test('approve: a passing promotion needs no Copilot review and no wait', async (
 
 test('a PR that matches no pair takes the Copilot path', async () => {
   const pr = promotionPr({ head: { ref: 'feature', sha: HEAD, repo: { full_name: FULL_NAME } } });
-  const out = await run({ pr, repo: makeRepo({ current: pr }) });
+  const out = await run({ pr, repo: makeRepo({ current: pr }), env: ROUTING_ONLY });
   assert.equal(out.reason, 'no Copilot review yet');
   assert.equal(out.calls.listCommits, 0);
 });

@@ -25,9 +25,9 @@ merges. For where to keep human review, see [Responsible use](docs/responsible-u
 
 It trusts green checks without knowing what they ran. A check from a `pull_request` workflow, or from
 a `push` workflow running on the PR's branch, runs the PR's own copy of that workflow, so the PR it
-gates can rewrite it. Set `protected-paths` to cover
-`.github/workflows/**`, `.github/actions/**` and the files those workflows run or read, or anyone who
-can push a branch can get an approval with no real checks. See
+gates can rewrite it. So a PR changing `.github/workflows/**` or `.github/actions/**` waits for a human
+by default (`protected-paths-workflows`). Add the files those workflows run or read to `protected-paths`,
+or anyone who can push a branch can still get an approval with no real checks. See
 [Checks the PR can rewrite](docs/protected-paths.md#checks-the-pr-can-rewrite).
 
 ## Install

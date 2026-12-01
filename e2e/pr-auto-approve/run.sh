@@ -142,6 +142,17 @@ scenario_protected_path_manual() {
   expect_outcome "$PR_NUM"
 }
 
+# The `base` profile sets no protected-paths, so only the built-in workflow
+# protection can refuse a clean review. The file is under .github/actions/, which
+# the built-in covers like .github/workflows/: it runs nothing in the sandbox and
+# needs no token with the workflow scope.
+scenario_workflow_path_builtin() {
+  open_pr workflow-path-builtin "e2e: workflow path" "" ".github/actions/e2e-marker.txt"
+  wait_for_ci "$PR_NUM"
+  post_review "$PR_NUM" COMMENT "$(fixture approval-recommended)"
+  expect_outcome "$PR_NUM"
+}
+
 # The bot's status comments on PR $1, oldest first, as "id updated_at body-head" lines.
 status_comments() {
   gh api "repos/$REPO/issues/$1/comments?per_page=100" --jq \

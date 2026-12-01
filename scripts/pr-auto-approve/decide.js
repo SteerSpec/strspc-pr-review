@@ -22,6 +22,9 @@
 //                               auto-approval (default: off); see evaluateProtectedPaths
 //   AUTO_APPROVE_PROTECTED_PATHS_MODE — approve, manual (default) or allowlist
 //   AUTO_APPROVE_PROTECTED_PATHS_ALLOWED — comma-separated logins for allowlist
+//   AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS — 'off' drops the built-in
+//                               .github/workflows/** and .github/actions/** from
+//                               the protected globs (default: on)
 //
 // Usage (from actions/github-script):
 //   const decide = require('./scripts/pr-auto-approve/decide.js');
@@ -495,28 +498,36 @@ async function allowlistBlocker({ github, owner, repo, pr, totalCommits, allowed
 }
 
 // protected-paths: whether a PR touching the listed globs may go on to the
-// normal rules ('normal') or must wait for a human ('wait'). Every way of not
-// knowing the changed files waits, before any party is looked at. `mergeBase`
-// is set on every 'normal' that rested on the comparison, so the caller
-// re-verifies it around the approval; `compared` is that comparison, for
-// applyPathGate to reuse. With no globs, or mode approve, nothing is called.
+// normal rules ('normal') or must wait for a human ('wait'). The globs are the
+// configured ones plus, unless protected-paths-workflows is off, the built-in
+// workflow globs: a check from a `pull_request` workflow runs the definition on
+// the PR's own head, so a PR changing those files can rewrite the checks this
+// action counts. Every way of not knowing the changed files waits, before any
+// party is looked at. `mergeBase` is set on every 'normal' that rested on the
+// comparison, so the caller re-verifies it around the approval; `compared` is
+// that comparison, for applyPathGate to reuse. With no globs, or mode approve,
+// nothing is called. A reason that rests on the built-in alone says so and
+// names the opt-out, since the caller may never have configured anything.
 async function evaluateProtectedPaths({ github, owner, repo, pr, warn, env = process.env }) {
-  const globs = getProtectedPaths(env);
-  if (!globs.length) return { outcome: 'normal', reason: '', mergeBase: null, compared: null };
+  const configured = getProtectedPaths(env);
+  const builtin = getProtectedPathsWorkflows(env, warn) ? BUILTIN_PROTECTED_PATHS : [];
+  if (!configured.length && !builtin.length) return { outcome: 'normal', reason: '', mergeBase: null, compared: null };
   const mode = getProtectedPathsMode(env, warn);
   if (mode === 'approve') return { outcome: 'normal', reason: '', mergeBase: null, compared: null };
   const compared = await compareHead({ github, owner, repo, baseRef: pr.base.ref, headSha: pr.head.sha });
   const wait = (why) => ({ outcome: 'wait', reason: why, mergeBase: null, compared });
   const normal = { outcome: 'normal', reason: '', mergeBase: compared.mergeBase, compared };
+  const onlyBuiltin = configured.length ? '' : ` (${BUILTIN_PROTECTION_NOTE})`;
   if (compared.names === null) {
-    return wait(`changed files cannot be completely listed; protected-paths-mode is ${mode}`);
+    return wait(`changed files cannot be completely listed${onlyBuiltin}; protected-paths-mode is ${mode}`);
   }
   if (!compared.mergeBase) {
-    return wait(`the comparison reported no merge base, so the changed files cannot be re-verified; protected-paths-mode is ${mode}`);
+    return wait(`the comparison reported no merge base, so the changed files cannot be re-verified${onlyBuiltin}; protected-paths-mode is ${mode}`);
   }
-  const match = firstProtectedMatch(compared.names, globs);
+  const match = firstProtectedMatch(compared.names, [...configured, ...builtin]);
   if (!match) return normal;
-  const refusal = `protected path '${match}' changed; protected-paths-mode is ${mode}`;
+  const byBuiltin = firstProtectedMatch([match], configured) ? '' : ` (${BUILTIN_PROTECTION_NOTE})`;
+  const refusal = `protected path '${match}' changed${byBuiltin}; protected-paths-mode is ${mode}`;
   if (mode === 'manual') return wait(refusal);
   const blocker = await allowlistBlocker({
     github, owner, repo, pr, totalCommits: compared.totalCommits, allowed: getProtectedPathsAllowed(env),
@@ -570,6 +581,24 @@ function filesMatchPaths(filenames, globs) {
 function getProtectedPaths(env = process.env) {
   return String(env.AUTO_APPROVE_PROTECTED_PATHS || '')
     .split(',').map((x) => x.trim()).filter(Boolean);
+}
+
+// protected-paths-workflows: the globs protected unless the caller opts out.
+// They hold the definitions of the checks a PR can rewrite on its own head.
+const BUILTIN_PROTECTED_PATHS = ['.github/workflows/**', '.github/actions/**'];
+const BUILTIN_PROTECTION_NOTE = 'built-in workflow protection; set protected-paths-workflows to off to opt out';
+
+// 'off' (or 'false', as the action's other toggles take) turns the built-in
+// off. Empty is what a caller passes for an unset variable, so it means the
+// default, on; an unknown value also means on and warns: a typo must never drop
+// the protection.
+function getProtectedPathsWorkflows(env = process.env, warn = () => {}) {
+  const value = String(env.AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS || '').trim().toLowerCase();
+  if (value === 'off' || value === 'false') return false;
+  if (value && value !== 'on' && value !== 'true') {
+    warn(`pr-auto-approve: unknown protected-paths-workflows '${value}', keeping it on (only 'off' turns it off)`);
+  }
+  return true;
 }
 
 // An empty mode is what a caller passes for an unset variable, so it means the
@@ -2265,6 +2294,8 @@ module.exports.changedFileNames = changedFileNames;
 module.exports.getProtectedPaths = getProtectedPaths;
 module.exports.getProtectedPathsMode = getProtectedPathsMode;
 module.exports.getProtectedPathsAllowed = getProtectedPathsAllowed;
+module.exports.getProtectedPathsWorkflows = getProtectedPathsWorkflows;
+module.exports.BUILTIN_PROTECTED_PATHS = BUILTIN_PROTECTED_PATHS;
 module.exports.firstProtectedMatch = firstProtectedMatch;
 module.exports.requestCopilotReview = requestCopilotReview;
 module.exports.retryErroredCopilotReview = retryErroredCopilotReview;

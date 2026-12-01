@@ -3550,6 +3550,20 @@ async function withRoundsByType(value, fn) {
   }
 }
 
+// The rounds-by-type gate in isolation. The built-in workflow protection would
+// compare the files first and serve its comparison to the gate, so tests about
+// the gate's own listing and re-verification turn it off.
+async function withRoundsByTypeAlone(value, fn) {
+  const original = process.env.AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS;
+  process.env.AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS = 'off';
+  try {
+    return await withRoundsByType(value, fn);
+  } finally {
+    if (original === undefined) delete process.env.AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS;
+    else process.env.AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS = original;
+  }
+}
+
 test('rounds-by-type: docs threshold 1 approves after a single commented review', async () => {
   await withRoundsByType('docs:1', async () => {
     const core = makeCore();
@@ -3722,7 +3736,7 @@ test('rounds-by-type: the path gate falls back to the default entry, not rounds-
 });
 
 test('rounds-by-type: a type at or above the default never lists the changed files', async () => {
-  await withRoundsByType('docs:1,fix:5,default:3', async () => {
+  await withRoundsByTypeAlone('docs:1,fix:5,default:3', async () => {
     const cp = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
     for (const title of ['fix: above', 'feat: at default', 'no type at all']) {
       const core = makeCore();
@@ -3848,7 +3862,7 @@ test('the changed-files listing is pinned to the evaluated head SHA', async () =
 });
 
 test('a relaxed type that fell back to the default re-checks nothing: the approval does not rest on the diff', async () => {
-  await withRoundsByType('docs:1,default:3', async () => {
+  await withRoundsByTypeAlone('docs:1,default:3', async () => {
     const core = makeCore();
     const cp = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
     const { github, calls } = makeFakeGithub({
@@ -3900,7 +3914,7 @@ test('base branch rewritten while approving: the relaxed approval is withdrawn',
 });
 
 test('a comparison with no merge base cannot be re-verified, so the relaxation is not granted', async () => {
-  await withRoundsByType('docs:0', async () => {
+  await withRoundsByTypeAlone('docs:0', async () => {
     const core = makeCore();
     const { github, calls } = makeFakeGithub({ reviews: [] });
     github.rest.repos.compareCommitsWithBasehead = async () => ({ data: { files: [{ filename: 'README.md' }] } });
@@ -3915,7 +3929,7 @@ test('a comparison with no merge base cannot be re-verified, so the relaxation i
 // used to leave an earlier relaxed approval standing behind an "evaluation
 // failed" skip. Withdraw first, then report the failure.
 test('a failed file listing withdraws every stamped bot approval before skipping', async () => {
-  await withRoundsByType('docs:0', async () => {
+  await withRoundsByTypeAlone('docs:0', async () => {
     const core = makeCore();
     const reviews = [
       { id: 70, state: 'APPROVED', submitted_at: '2026-04-15T07:00:00Z', user: { login: 'axeptio-bot' },
@@ -3948,7 +3962,7 @@ test('a failed file listing withdraws every stamped bot approval before skipping
 });
 
 test('a failed file listing followed by a failed review listing is an error, not a skip', async () => {
-  await withRoundsByType('docs:0', async () => {
+  await withRoundsByTypeAlone('docs:0', async () => {
     const core = makeCore();
     const failures = [];
     core.setFailed = (m) => failures.push(m);
@@ -4076,7 +4090,7 @@ test('a head SHA the compare endpoint no longer knows is a clean skip that names
 });
 
 test('a compare response without a files array is treated as an empty (unprovable) list', async () => {
-  await withRoundsByType('docs:0', async () => {
+  await withRoundsByTypeAlone('docs:0', async () => {
     const core = makeCore();
     const { github, calls } = makeFakeGithub({ reviews: [] });
     github.rest.repos.compareCommitsWithBasehead = async () => ({ data: { status: 'identical' } });
@@ -5049,6 +5063,10 @@ test('firstProtectedMatch returns the first match, or null', () => {
 
 const PROTECTED = { AUTO_APPROVE_PROTECTED_PATHS: 'rules/**,.strspc/**' };
 const MANUAL = { ...PROTECTED, AUTO_APPROVE_PROTECTED_PATHS_MODE: 'manual' };
+const BUILTIN_NOTE = 'built-in workflow protection; set protected-paths-workflows to off to opt out';
+const BUILTIN_REFUSAL = (file, mode = 'manual') =>
+  `protected path '${file}' changed (${BUILTIN_NOTE}); protected-paths-mode is ${mode}`;
+const WORKFLOWS_OFF = { AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: 'off' };
 const MANUAL_REFUSAL = "protected path 'rules/APPROVE.json' changed; protected-paths-mode is manual";
 const CANNOT_LIST = (mode = 'manual') => `changed files cannot be completely listed; protected-paths-mode is ${mode}`;
 const NO_MERGE_BASE = (mode = 'manual') =>
@@ -5095,8 +5113,8 @@ async function runProtected(env, opts = {}, contextOpts = {}) {
   });
 }
 
-test('protected paths: unset makes no comparison', async () => {
-  const { result, calls } = await runProtected({}, { changedFiles: ['rules/APPROVE.json'] });
+test('protected paths: unset, with the built-in off, makes no comparison', async () => {
+  const { result, calls } = await runProtected(WORKFLOWS_OFF, { changedFiles: ['rules/APPROVE.json'] });
   assert.equal(result.decision, 'approved', result.reason);
   assert.equal(calls.compare.length, 0);
 });
@@ -5226,6 +5244,132 @@ test('protected paths: a relaxed type reuses the comparison', async () => {
   assert.equal(result.decision, 'approved', result.reason);
   // One shared listing, then the two re-verifications around the approval.
   assert.equal(calls.compare.length, 3);
+});
+
+// -- Built-in workflow protection (protected-paths-workflows)
+//
+// A check from a `pull_request` workflow runs the definition on the PR's own
+// head, so a PR editing .github/workflows/** or .github/actions/** can rewrite
+// the checks this action counts. Those globs are protected by default, under
+// the same mode and allowlist as protected-paths; only 'off' removes them.
+
+test('getProtectedPathsWorkflows: only off or false turns the built-in off', () => {
+  for (const v of [undefined, '', 'on', 'true', ' On ']) {
+    const warned = [];
+    const env = v === undefined ? {} : { AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: v };
+    assert.equal(decide.getProtectedPathsWorkflows(env, (m) => warned.push(m)), true, String(v));
+    assert.equal(warned.length, 0, String(v));
+  }
+  for (const v of ['off', ' OFF ', 'Off', 'false', 'FALSE']) {
+    assert.equal(decide.getProtectedPathsWorkflows({ AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: v }), false, v);
+  }
+});
+
+test('getProtectedPathsWorkflows: an unknown value keeps it on and warns', () => {
+  const warned = [];
+  assert.equal(decide.getProtectedPathsWorkflows({ AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: 'of' }, (m) => warned.push(m)), true);
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /'of'/);
+});
+
+test('built-in: an edited workflow waits with protected-paths unset', async () => {
+  const { result, calls } = await runProtected({}, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, BUILTIN_REFUSAL('.github/workflows/ci.yml'));
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('built-in: a deleted workflow waits', async () => {
+  const { result } = await runProtected({}, {
+    compareImpl: compareSequence([{ filename: '.github/workflows/ci.yml', status: 'removed' }]),
+  });
+  assert.equal(result.reason, BUILTIN_REFUSAL('.github/workflows/ci.yml'));
+});
+
+test('built-in: a workflow renamed out of .github/workflows waits', async () => {
+  const { result } = await runProtected({}, {
+    compareImpl: compareSequence([{ filename: 'old/ci.yml', previous_filename: '.github/workflows/ci.yml' }]),
+  });
+  assert.equal(result.reason, BUILTIN_REFUSAL('.github/workflows/ci.yml'));
+});
+
+test('built-in: a local action waits', async () => {
+  const { result } = await runProtected({}, { changedFiles: ['src/a.js', '.github/actions/setup/action.yml'] });
+  assert.equal(result.reason, BUILTIN_REFUSAL('.github/actions/setup/action.yml'));
+});
+
+test('built-in: other files get normal rules, after one comparison', async () => {
+  const { result, calls } = await runProtected({}, { changedFiles: ['src/a.js', '.github/dependabot.yml'] });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.ok(calls.compare.length >= 1);
+});
+
+test('built-in: off makes no comparison and approves a workflow edit', async () => {
+  const { result, calls } = await runProtected(WORKFLOWS_OFF, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.equal(calls.compare.length, 0);
+});
+
+test('built-in: an unknown value keeps it on and warns', async () => {
+  const { result, core } = await runProtected(
+    { AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: 'no' }, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(result.reason, BUILTIN_REFUSAL('.github/workflows/ci.yml'));
+  assert.equal(core.warnings.length, 1);
+  assert.match(core.warnings[0], /protected-paths-workflows/);
+});
+
+test('built-in: off leaves the configured globs in force', async () => {
+  const { result } = await runProtected({ ...MANUAL, ...WORKFLOWS_OFF }, { changedFiles: ['rules/APPROVE.json'] });
+  assert.equal(result.reason, MANUAL_REFUSAL);
+});
+
+test('built-in: adds to configured globs, and a configured match reads as configured', async () => {
+  const wf = await runProtected(MANUAL, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(wf.result.reason, BUILTIN_REFUSAL('.github/workflows/ci.yml'));
+  const own = await runProtected(
+    { ...MANUAL, AUTO_APPROVE_PROTECTED_PATHS: '.github/**' }, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(own.result.reason, "protected path '.github/workflows/ci.yml' changed; protected-paths-mode is manual");
+});
+
+test('built-in: mode approve applies the normal rules to it too', async () => {
+  const { result, calls } = await runProtected(
+    { AUTO_APPROVE_PROTECTED_PATHS_MODE: 'approve' }, { changedFiles: ['.github/workflows/ci.yml'] });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.equal(calls.compare.length, 0);
+});
+
+const partyCommit = (login) => ({ sha: 'a1', author: { login }, committer: { login } });
+
+test('built-in: allowlist lets every allowed party through', async () => {
+  const env = { AUTO_APPROVE_PROTECTED_PATHS_MODE: 'allowlist', AUTO_APPROVE_PROTECTED_PATHS_ALLOWED: 'someone,alice' };
+  const ok = await runProtected(env, { changedFiles: ['.github/workflows/ci.yml'], commits: [partyCommit('alice')] });
+  assert.equal(ok.result.decision, 'approved', ok.result.reason);
+  const no = await runProtected(env, { changedFiles: ['.github/workflows/ci.yml'], commits: [partyCommit('bob')] });
+  assert.equal(no.result.reason,
+    `${BUILTIN_REFUSAL('.github/workflows/ci.yml', 'allowlist')} and party 'bob' is not on protected-paths-allowed`);
+});
+
+test('built-in: a PR whose files cannot be listed waits, and says why', async () => {
+  const files = Array.from({ length: 300 }, (_, i) => `src/${i}.js`);
+  const { result } = await runProtected({}, { changedFiles: files });
+  assert.equal(result.reason, `changed files cannot be completely listed (${BUILTIN_NOTE}); protected-paths-mode is manual`);
+});
+
+test('built-in: no merge base waits, and says why', async () => {
+  const { result } = await runProtected({}, {
+    compareImpl: () => ({ data: { files: [{ filename: 'src/a.js' }] } }),
+  });
+  assert.equal(result.reason,
+    `the comparison reported no merge base, so the changed files cannot be re-verified (${BUILTIN_NOTE}); protected-paths-mode is manual`);
+});
+
+test('built-in: a refusal withdraws bot approvals', async () => {
+  const { result, calls } = await runProtected({}, {
+    changedFiles: ['.github/workflows/ci.yml'], reviews: BOT_AND_HUMAN_APPROVALS,
+  });
+  assert.deepEqual(calls.dismiss.map((d) => d.review_id), [70, 71]);
+  assert.equal(calls.dismiss[0].message, `Withdrawn: ${BUILTIN_REFUSAL('.github/workflows/ci.yml')}.`);
+  assert.equal(result.decision, 'skip');
 });
 
 // -- Withdrawal

@@ -225,6 +225,19 @@
       ]
     },
     {
+      "name": "workflow-path-builtin",
+      "group": "core",
+      "profile": "base",
+      "decision": "skip",
+      "reason": "^protected path '\\.github/actions/e2e-marker\\.txt' changed \\(built-in workflow protection; set protected-paths-workflows to off to opt out\\); protected-paths-mode is manual$",
+      "inputs": [
+        "protected-paths-workflows"
+      ],
+      "rules": [
+        "APPROVE-040"
+      ]
+    },
+    {
       "name": "status-comment",
       "group": "core",
       "profile": "status-comment",

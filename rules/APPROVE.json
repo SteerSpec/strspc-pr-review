@@ -6,9 +6,9 @@
     "description": "When the action may approve a pull request, and when it must refuse or take an approval back."
   },
   "rule_set": {
-    "version": "0.1.51",
-    "timestamp": "2026-11-26T18:23:07Z",
-    "hash": "blake3:318cc9f30967122cc18146be65c10ce6b42c7d7300a47906b270a66142b273a8"
+    "version": "0.1.53",
+    "timestamp": "2026-12-01T19:23:40Z",
+    "hash": "blake3:61f2c3713d2fea664b9526225010682e33d5a41d11a7eaec086198a6fac17726"
   },
   "rules": [
     {
@@ -310,9 +310,9 @@
     },
     {
       "id": "APPROVE-034",
-      "revision": 0,
+      "revision": 1,
       "state": "D",
-      "body": "When protected-paths is set and protected-paths-mode is not approve, the action MUST NOT approve a pull request other than a promotion or release pull request when its changed files cannot be completely listed, or when it changes a file matching protected-paths and protected-paths-mode is not allowlist with every party to the pull request on protected-paths-allowed.",
+      "body": "When protected-paths is set or protected-paths-workflows is not off, and protected-paths-mode is not approve, the action MUST NOT approve a pull request other than a promotion or release pull request when its changed files cannot be completely listed, or when it changes a file matching protected-paths and protected-paths-mode is not allowlist with every party to the pull request on protected-paths-allowed.",
       "added_by": "github:pleberre",
       "added_at": "2026-11-06",
       "supersedes": null
@@ -360,6 +360,15 @@
       "body": "The action MUST read the checks on the head of the pull request again after approving, and withdraw every approval of the head by the bot when one has failed or the checks cannot be read, since another run may have withdrawn on that failure before the approval landed.",
       "added_by": "github:pleberre",
       "added_at": "2026-11-26",
+      "supersedes": null
+    },
+    {
+      "id": "APPROVE-040",
+      "revision": 0,
+      "state": "D",
+      "body": "Unless protected-paths-workflows is off, the action MUST treat a changed file under .github/workflows/ or .github/actions/ as matching protected-paths, since a check from a pull_request workflow runs the definition on the pull request's own head.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-01",
       "supersedes": null
     }
   ],

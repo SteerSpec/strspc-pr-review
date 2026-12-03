@@ -94,6 +94,17 @@ repository, October 2026, described in
 [merge commit](https://github.com/SteerSpec/strspc-pr-review/commit/a8162a16d7b075704cd4198d2b05222d60cf5e30)), 25 of the 70 such reviews that this
 setting would newly pass named a concrete defect, finding or required change in that sentence.
 
+### Handing PRs to strspc-pr-approval
+
+[strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) approves, from a policy, the
+PRs that never get a Copilot review: promotions, release PRs and bot housekeeping (sync-backs, core
+pins, template syncs). `promotion-branches`, `release-branches` and `release-author` below are
+deprecated in its favour and go in v2. In a repo that runs both, set `exclude-heads` (and
+`exclude-bases` where a whole base belongs to it) to the PRs its policies match, and unset the
+deprecated inputs, so the two never act on the same PR. An excluded PR is skipped before any read
+or write: this action neither approves it nor withdraws an approval it gave earlier, and posts no
+status comment on it. A run that still sets a deprecated input logs a warning.
+
 ### Promotion PRs
 
 Copilot only reviews PRs into the default branch, so with a `develop` default it never reviews

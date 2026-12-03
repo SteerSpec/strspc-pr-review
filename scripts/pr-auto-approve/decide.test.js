@@ -6269,3 +6269,107 @@ test('status comment: a check that fails while approving is blocking', async () 
     assert.equal(issues.calls.create.length, 1);
   });
 });
+
+// -- exclude-heads / exclude-bases (APPROVE-041) --------------------------------
+// The PRs strspc-pr-approval owns. An excluded PR is left alone: no approval,
+// no withdrawal, no comment, and the sweep does not evaluate it.
+
+test('excludedBy: head and base globs, * within a segment and ** across', () => {
+  const env = {
+    AUTO_APPROVE_EXCLUDE_HEADS: ' develop , release-please--** ,chore/core-*,, steerspec-sync/** ',
+    AUTO_APPROVE_EXCLUDE_BASES: 'main',
+  };
+  const pr = (head, base = 'develop') => ({ head: { ref: head }, base: { ref: base } });
+  assert.equal(decide.excludedBy(pr('develop'), env), "head 'develop' matches exclude-heads 'develop'");
+  assert.equal(decide.excludedBy(pr('release-please--branches--main--components--x'), env),
+    "head 'release-please--branches--main--components--x' matches exclude-heads 'release-please--**'");
+  assert.equal(decide.excludedBy(pr('chore/core-v1.30.0'), env), "head 'chore/core-v1.30.0' matches exclude-heads 'chore/core-*'");
+  assert.equal(decide.excludedBy(pr('chore/core-x/y'), env), null, '* stays within one segment');
+  assert.equal(decide.excludedBy(pr('steerspec-sync/claude-md/1.2.0'), env),
+    "head 'steerspec-sync/claude-md/1.2.0' matches exclude-heads 'steerspec-sync/**'");
+  assert.equal(decide.excludedBy(pr('feat/x', 'main'), env), "base 'main' matches exclude-bases 'main'");
+  assert.equal(decide.excludedBy(pr('feat/develop'), env), null, 'a glob matches the whole ref');
+  assert.equal(decide.excludedBy(pr('develop'), {}), null, 'empty excludes nothing');
+  assert.equal(decide.excludedBy({ base: { ref: 'develop' } }, env), null, 'no head ref, no head match');
+  assert.deepEqual(decide.getExcludeHeads({}), []);
+  assert.deepEqual(decide.getExcludeBases({ AUTO_APPROVE_EXCLUDE_BASES: ' main, ' }), ['main']);
+});
+
+test('exclude-heads: a payload PR whose head matches is skipped with no read or write', async () => {
+  const core = makeCore();
+  const made = makeApprovableGithub();
+  let reads = 0;
+  const { github, calls } = made;
+  const paginate = github.paginate;
+  github.paginate = async (...a) => { reads += 1; return paginate(...a); };
+  const result = await withEnv({ AUTO_APPROVE_EXCLUDE_HEADS: 'chore/core-*' }, () => decide({
+    github,
+    context: makeContext({ prOverrides: { head: { ref: 'chore/core-v2', sha: 'deadbeef', repo: { full_name: 'axeptio/test-only-repo' } } } }),
+    core,
+  }));
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, "excluded: head 'chore/core-v2' matches exclude-heads 'chore/core-*'");
+  assert.equal(calls.createReview.length, 0);
+  assert.equal(calls.dismiss.length, 0);
+  assert.equal(calls.graphql.length, 0);
+  assert.equal(reads, 0);
+});
+
+test('exclude-bases: a payload PR whose base matches is skipped', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub();
+  const result = await withEnv({ AUTO_APPROVE_EXCLUDE_BASES: 'dev*' }, () => decide({ github, context: makeContext(), core }));
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, "excluded: base 'develop' matches exclude-bases 'dev*'");
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('exclude-heads: a head that does not match still reaches approval', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub();
+  const result = await withEnv({ AUTO_APPROVE_EXCLUDE_HEADS: 'chore/core-*', AUTO_APPROVE_EXCLUDE_BASES: 'main' }, () => decide({
+    github,
+    context: makeContext({ prOverrides: { head: { ref: 'feat/x', sha: 'deadbeef', repo: { full_name: 'axeptio/test-only-repo' } } } }),
+    core,
+  }));
+  assert.equal(result.decision, 'approved');
+  assert.equal(calls.createReview.length, 1);
+});
+
+test('sweep: an excluded PR is not evaluated, the others are', async () => {
+  const core = sweepCore();
+  const excluded = openPr(42, { head: { ref: 'develop', sha: 'deadbeef', repo: { full_name: 'axeptio/test-only-repo' } } });
+  const { github, calls, gets } = makeSweepGithub([excluded, openPr(43)]);
+  const result = await withEnv({ AUTO_APPROVE_EXCLUDE_HEADS: 'develop' }, () => decide({ github, context: makeSweepContext(), core }));
+  assert.equal(result.decision, 'approved');
+  assert.deepEqual(calls.createReview.map((c) => c.pull_number), [43]);
+  assert.ok(!gets.includes(42), `#42 was read: ${gets}`);
+  assert.ok(!core.lines.some((l) => /pr=42 /.test(l)), core.lines.join('\n'));
+});
+
+test('deprecated promotion/release inputs warn once per run, naming each one set', async () => {
+  assert.deepEqual(decide.deprecatedInputsInUse({}), []);
+  assert.deepEqual(decide.deprecatedInputsInUse({
+    AUTO_APPROVE_PROMOTION_BRANCHES: 'develop:main', AUTO_APPROVE_RELEASE_BRANCHES: ' ', AUTO_APPROVE_RELEASE_AUTHOR: 'x[bot]',
+  }), ['promotion-branches', 'release-author']);
+
+  const core = makeCore();
+  const { github } = makeApprovableGithub();
+  await withEnv({ AUTO_APPROVE_PROMOTION_BRANCHES: 'develop:main' }, () => decide({ github, context: makeContext(), core }));
+  const dep = core.warnings.filter((w) => /deprecated/.test(w));
+  assert.equal(dep.length, 1, core.warnings.join('\n'));
+  assert.match(dep[0], /^pr-auto-approve: promotion-branches is deprecated and will be removed in v2: strspc-pr-approval/);
+
+  const quiet = makeCore();
+  await decide({ github: makeApprovableGithub().github, context: makeContext(), core: quiet });
+  assert.equal(quiet.warnings.filter((w) => /deprecated/.test(w)).length, 0);
+});
+
+test('sweep: the deprecation warning is logged once, not per PR', async () => {
+  const core = sweepCore();
+  core.warnings = [];
+  core.warning = (m) => core.warnings.push(m);
+  const { github } = makeSweepGithub([openPr(42), openPr(43)]);
+  await withEnv({ AUTO_APPROVE_RELEASE_BRANCHES: 'develop:main' }, () => decide({ github, context: makeSweepContext(), core }));
+  assert.equal(core.warnings.filter((w) => /deprecated/.test(w)).length, 1, core.warnings.join('\n'));
+});

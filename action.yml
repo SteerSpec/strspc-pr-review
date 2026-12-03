@@ -139,10 +139,28 @@ inputs:
       published threads only, so the verdict sentence can still name a finding.
       'Changes recommended' and unknown verdicts never pass, and an unrecognised
       value reads as 'verdict'.
+  exclude-heads:
+    required: false
+    default: ''
+    description: >-
+      Comma-separated head-branch globs whose PRs this action leaves alone: no
+      approval, no withdrawal, no status comment, and the sweep skips them. For
+      the PRs strspc-pr-approval handles, e.g.
+      'develop,release-please--**,chore/sync-release-*,chore/core-*,steerspec-sync/**'.
+      `*` matches within one path segment, `**` across them. Empty (default)
+      excludes nothing.
+  exclude-bases:
+    required: false
+    default: ''
+    description: >-
+      Comma-separated base-branch globs whose PRs this action leaves alone, as
+      exclude-heads does, e.g. 'main'. Empty (default) excludes nothing.
   promotion-branches:
     required: false
     default: ''
     description: >-
+      Deprecated, removed in v2: strspc-pr-approval approves promotions; set
+      exclude-heads to their head instead.
       Comma-separated head:base pairs that are approved without a Copilot review,
       e.g. 'develop:main'. A PR matching a pair exactly must have a chore: title,
       a head that is the branch tip, green checks, and every commit from a merged
@@ -152,6 +170,8 @@ inputs:
     required: false
     default: ''
     description: >-
+      Deprecated, removed in v2: strspc-pr-approval approves release PRs; set
+      exclude-heads to their head instead.
       Comma-separated source:base pairs, e.g. 'develop:main', whose release-please
       PRs into base are approved without a Copilot review. A bare base such as
       'main' does the same with no source branch to check, for a repo without
@@ -164,6 +184,7 @@ inputs:
     required: false
     default: ''
     description: >-
+      Deprecated with release-branches, removed in v2.
       Login that must have authored a release PR and all its commits, e.g.
       'my-release-app[bot]'. Anyone with write access can push a branch with the
       release-please name, so release-branches refuses every release PR without it.
@@ -362,6 +383,8 @@ runs:
         AUTO_APPROVE_PROMOTION_BRANCHES: ${{ inputs.promotion-branches }}
         AUTO_APPROVE_RELEASE_BRANCHES: ${{ inputs.release-branches }}
         AUTO_APPROVE_RELEASE_AUTHOR: ${{ inputs.release-author }}
+        AUTO_APPROVE_EXCLUDE_HEADS: ${{ inputs.exclude-heads }}
+        AUTO_APPROVE_EXCLUDE_BASES: ${{ inputs.exclude-bases }}
         AUTO_APPROVE_ALLOW_NO_CHECKS: ${{ inputs.allow-no-checks }}
         AUTO_APPROVE_COMPANION_WORKFLOW: ${{ inputs.companion-workflow }}
         AUTO_APPROVE_COPILOT_WAIT_SECONDS: ${{ inputs.wait-for-copilot-seconds }}

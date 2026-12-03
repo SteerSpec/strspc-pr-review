@@ -128,7 +128,7 @@ jobs:
           # exists; and TAG comes from workflow_dispatch input, so it reaches gh
           # as an argument. Everything below quotes it, but a tag that is not
           # plainly MAJOR.MINOR.PATCH has no business getting that far.
-          if ! printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Tag '$TAG' is not vMAJOR.MINOR.PATCH; refusing to sync." >&2
             exit 1
           fi

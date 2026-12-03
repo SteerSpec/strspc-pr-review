@@ -395,8 +395,11 @@ wait_no_decision() {
 # sandbox would test someone else's commit and report it as this one.
 assert_pinned() {
   [[ -n "${E2E_EXPECT_SHA:-}" ]] || return 0
-  gh api "repos/$REPO/contents/.github/workflows/$CALLER_WORKFLOW?ref=main" \
-    -H 'Accept: application/vnd.github.raw' | grep -q "strspc-pr-review@$E2E_EXPECT_SHA\$" \
+  # Captured, not piped: under pipefail, grep -q exiting early can SIGPIPE gh and fail the pipe (SC2337).
+  local caller
+  caller=$(gh api "repos/$REPO/contents/.github/workflows/$CALLER_WORKFLOW?ref=main" \
+    -H 'Accept: application/vnd.github.raw')
+  grep -q "strspc-pr-review@$E2E_EXPECT_SHA\$" <<<"$caller" \
     || fail "the sandbox is not pinned to $E2E_EXPECT_SHA: another run changed it"
 }
 

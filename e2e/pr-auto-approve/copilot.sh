@@ -310,7 +310,9 @@ run_real_scenario() (
 )
 
 require_gh "$AUTHOR"
-gh secret list -R "$REPO" --json name -q '.[].name' | grep -qx BOT_TOKEN_COPILOT ||
+# Captured, not piped: under pipefail, grep -q exiting early can SIGPIPE gh and fail the pipe (SC2337).
+secrets=$(gh secret list -R "$REPO" --json name -q '.[].name')
+grep -qx BOT_TOKEN_COPILOT <<<"$secrets" ||
   fail "$REPO has no BOT_TOKEN_COPILOT secret, so the bot cannot approve (see the README)"
 
 mapfile -t ALL < <(jq -r '.scenarios[].name' "$REAL_MANIFEST")
@@ -361,7 +363,7 @@ done
   printf '| Scenario | Result | Intent met | Decision | Run |\n|---|---|---|---|---|\n'
   for s in "${SELECTED[@]}"; do printf '%s\n' "${ROWS[$s]}"; done
   # The approval regexes are only exercised by a review that reached copilot-clean.
-  if ! printf '%s\n' "${ROWS[@]}" | grep -q 'approved copilot-clean'; then
+  if [[ "${ROWS[*]}" != *'approved copilot-clean'* ]]; then
     printf '\n**No review reached copilot-clean in this run**, so the approval path was not exercised against real Copilot.\n'
   fi
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

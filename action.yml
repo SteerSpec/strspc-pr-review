@@ -88,19 +88,25 @@ inputs:
     required: false
     default: ''
     description: >-
-      Comma-separated globs, e.g. 'rules/**,.strspc/**'. A PR changing any file
+      Comma-separated globs, e.g. 'scripts/**,package.json,rules/**,.strspc/**':
+      the files your checks run or read and the policy they enforce (a PR can
+      otherwise rewrite the checks it is gated on). A PR changing any file
       that matches one (a rename counts by its old and new name) is handled by
       protected-paths-mode, before every other rule, the rounds threshold and
-      rounds-by-type 0 included. Promotion and release PRs are not gated. Empty
-      (default) turns the feature off and makes no extra API call.
+      rounds-by-type 0 included. Promotion and release PRs are not gated.
+      .github/workflows/** and .github/actions/** are protected in addition
+      unless protected-paths-workflows is 'off'. Empty (default) adds nothing to
+      them.
   protected-paths-mode:
     required: false
     default: 'manual'
     description: >-
-      What happens to a PR matching protected-paths. 'manual': it waits for a
-      human. 'allowlist': it gets the normal rules only if its author and every
+      What happens to a PR matching protected-paths or the built-in workflow
+      globs (protected-paths-workflows). 'manual': it waits for a human.
+      'allowlist': it gets the normal rules only if its author and every
       commit's author and committer are on protected-paths-allowed, and waits
-      otherwise. 'approve': the normal rules, with no file listing. A PR that
+      otherwise. 'approve': the normal rules, with no file listing, so it also
+      turns the built-in workflow protection off. A PR that
       waits has any bot approval withdrawn; a PR whose files cannot be
       completely listed waits in manual and allowlist. An empty or unknown
       value means 'manual'.
@@ -110,6 +116,19 @@ inputs:
     description: >-
       Comma-separated GitHub logins, without '@', compared case-insensitively.
       Used only by protected-paths-mode 'allowlist'. Empty allows nobody.
+  protected-paths-workflows:
+    required: false
+    default: 'on'
+    description: >-
+      'on' (default) protects .github/workflows/** and .github/actions/** as if
+      they were in protected-paths, under the same protected-paths-mode: a
+      check from a pull_request workflow runs the definition on the PR's own
+      head, so a PR changing those files can rewrite the checks this action
+      counts. 'off' (or 'false') removes them. An empty or unknown value means
+      'on'. While on in manual or allowlist mode, every PR that is not a
+      promotion or release PR costs one file comparison, and one whose files
+      cannot be completely listed (300 or more) waits. Mode 'approve' skips
+      the comparison and the protection.
   copilot-clean-on:
     required: false
     default: 'verdict'
@@ -338,6 +357,7 @@ runs:
         AUTO_APPROVE_PROTECTED_PATHS: ${{ inputs.protected-paths }}
         AUTO_APPROVE_PROTECTED_PATHS_MODE: ${{ inputs.protected-paths-mode }}
         AUTO_APPROVE_PROTECTED_PATHS_ALLOWED: ${{ inputs.protected-paths-allowed }}
+        AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS: ${{ inputs.protected-paths-workflows }}
         AUTO_APPROVE_COPILOT_CLEAN_ON: ${{ inputs.copilot-clean-on }}
         AUTO_APPROVE_PROMOTION_BRANCHES: ${{ inputs.promotion-branches }}
         AUTO_APPROVE_RELEASE_BRANCHES: ${{ inputs.release-branches }}

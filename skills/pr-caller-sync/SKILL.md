@@ -69,6 +69,15 @@ The rollout showed these differ per repo and are the usual cause of a caller tha
 - **Public vs private** — `wait-for-copilot-seconds` is free on public repos and billable on
   private ones. So is the sweep's `schedule:`, at about a minute per tick: keep it hourly, or delete
   `schedule:` and keep `workflow_dispatch:` on a private repo that must save minutes.
+- **`protected-paths`** — check `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS` as this repo sees it
+  (`gh api repos/<owner>/<repo>/actions/organization-variables` and `gh variable list --repo <owner>/<repo>`). The
+  action protects `.github/workflows/**` and `.github/actions/**` itself unless
+  `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS` is `off` or the mode is `approve`. If the
+  variable doesn't cover the files that repo's gating workflows run or read (scripts, manifests,
+  lockfiles, linter configs), say so in the PR body and suggest a value: without it the PR can
+  rewrite the checks the action counts.
+- **The sync PR itself waits.** It changes `.github/workflows/`, so with the built-in on it waits for
+  a human. Say so in the PR body.
 - **Does the repo have PR-time CI at all?** If not, the action can never approve; add a minimal
   check rather than reaching for `allow-no-checks`.
 

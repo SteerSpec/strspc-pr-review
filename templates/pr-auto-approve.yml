@@ -278,6 +278,15 @@ jobs:
           # 'Needs a closer look', whose sentence can still name a finding.
           copilot-clean-on: ${{ vars.STRSPC_PR_AUTO_APPROVE_COPILOT_CLEAN_ON }}
 
+          # Head- and base-branch globs whose PRs this action leaves alone, for
+          # the ones strspc-pr-approval handles, e.g. heads
+          # 'develop,release-please--**,chore/sync-release-*,chore/core-*,steerspec-sync/**'
+          # (default: none).
+          exclude-heads: ${{ vars.STRSPC_PR_AUTO_APPROVE_EXCLUDE_HEADS }}
+          exclude-bases: ${{ vars.STRSPC_PR_AUTO_APPROVE_EXCLUDE_BASES }}
+
+          # Deprecated, removed in v2 (strspc-pr-approval approves promotions and
+          # releases): the next three keep working until then.
           # head:base pairs approved without a Copilot review, e.g. 'develop:main'
           # (default: off). The action proves every commit came from an approved
           # PR, and each base must also be in base-branch.

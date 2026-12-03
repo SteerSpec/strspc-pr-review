@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.3...v1.13.0) (2026-12-03)
+
+
+### Features
+
+* protect workflow and action definitions by default ([#236](https://github.com/SteerSpec/strspc-pr-review/issues/236)) ([e78389a](https://github.com/SteerSpec/strspc-pr-review/commit/e78389a912c1b90e1766f845b98e119adf811f86))
+
 ## [1.12.3](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.2...v1.12.3) (2026-11-28)
 
 

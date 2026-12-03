@@ -102,8 +102,8 @@ pins, template syncs). `promotion-branches`, `release-branches` and `release-aut
 deprecated in its favour and go in v2. In a repo that runs both, set `exclude-heads` (and
 `exclude-bases` where a whole base belongs to it) to the PRs its policies match, and unset the
 deprecated inputs, so the two never act on the same PR. An excluded PR is skipped before any read
-or write: this action neither approves it nor withdraws an approval it gave earlier, and posts no
-status comment on it. A run that still sets a deprecated input logs a warning.
+or write: this action neither approves it nor withdraws an approval it gave earlier, requests no
+review (its bot's or Copilot's), and posts no status comment on it. A run that still sets a deprecated input logs a warning.
 
 ### Promotion PRs
 

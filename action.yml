@@ -144,7 +144,8 @@ inputs:
     default: ''
     description: >-
       Comma-separated head-branch globs whose PRs this action leaves alone: no
-      approval, no withdrawal, no status comment, and the sweep skips them. For
+      approval, no withdrawal, no review request, no status comment, and the
+      sweep skips them. For
       the PRs strspc-pr-approval handles, e.g.
       'develop,release-please--**,chore/sync-release-*,chore/core-*,steerspec-sync/**'.
       `*` matches within one path segment, `**` across them. Empty (default)
@@ -304,6 +305,8 @@ runs:
         # Through env, never interpolated into the script: bot-login can come from
         # an Actions variable, and a quote in it would otherwise inject code.
         BOT_LOGIN: ${{ inputs.bot-login }}
+        AUTO_APPROVE_EXCLUDE_HEADS: ${{ inputs.exclude-heads }}
+        AUTO_APPROVE_EXCLUDE_BASES: ${{ inputs.exclude-bases }}
         ACTION_PATH: ${{ github.action_path }}
         AUTO_APPROVE_GITHUB_TOKEN: ${{ inputs.github-token }}
       with:
@@ -324,7 +327,10 @@ runs:
           const botLogin = process.env.BOT_LOGIN;
           try {
             // A client that retries a transient 5xx; see makeApiClient in decide.js.
-            const { makeApiClient } = require(`${process.env.ACTION_PATH}/scripts/pr-auto-approve/decide.js`);
+            const { makeApiClient, excludedBy } = require(`${process.env.ACTION_PATH}/scripts/pr-auto-approve/decide.js`);
+            // An excluded PR is another action's (APPROVE-041): no read, no request.
+            const excluded = excludedBy(context.payload.pull_request);
+            if (excluded) { core.info(`pr-auto-approve: excluded: ${excluded}; not requesting a review`); return; }
             const api = makeApiClient(getOctokit, process.env.AUTO_APPROVE_GITHUB_TOKEN);
             const { owner, repo } = context.repo;
             const prNumber = context.payload.pull_request.number;
@@ -355,6 +361,8 @@ runs:
         AUTO_APPROVE_COPILOT_OPTIONAL_PATHS: ${{ inputs.copilot-optional-paths }}
         AUTO_APPROVE_PROMOTION_BRANCHES: ${{ inputs.promotion-branches }}
         AUTO_APPROVE_RELEASE_BRANCHES: ${{ inputs.release-branches }}
+        AUTO_APPROVE_EXCLUDE_HEADS: ${{ inputs.exclude-heads }}
+        AUTO_APPROVE_EXCLUDE_BASES: ${{ inputs.exclude-bases }}
         ACTION_PATH: ${{ github.action_path }}
         AUTO_APPROVE_GITHUB_TOKEN: ${{ inputs.github-token }}
       with:

@@ -1051,6 +1051,12 @@ async function requestCopilotReview({ github, context, core, env = process.env }
   try {
     const { owner, repo } = context.repo;
     const pr = context.payload.pull_request;
+    // An excluded PR is another action's (APPROVE-041): no request either.
+    const excluded = excludedBy(pr, env);
+    if (excluded) {
+      core.info(`pr-auto-approve: excluded: ${excluded}; not requesting a review`);
+      return 'skipped';
+    }
     if (findPromotionPair(pr, getPromotionPairs(env)) || findReleaseRoute(pr, getReleaseRoutes(env))) {
       core.info('pr-auto-approve: promotion or release PR does not need Copilot; not requesting a review');
       return 'skipped';

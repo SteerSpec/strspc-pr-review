@@ -6373,3 +6373,18 @@ test('sweep: the deprecation warning is logged once, not per PR', async () => {
   await withEnv({ AUTO_APPROVE_RELEASE_BRANCHES: 'develop:main' }, () => decide({ github, context: makeSweepContext(), core }));
   assert.equal(core.warnings.filter((w) => /deprecated/.test(w)).length, 1, core.warnings.join('\n'));
 });
+
+test('requestCopilotReview: an excluded PR gets no request and no file listing', async () => {
+  const { github, core, context, requested } = requestSetup({ title: 'feat: x', changedFiles: ['src/a.js'] });
+  context.payload.pull_request.head.ref = 'steerspec-sync/claude-md/1.2.0';
+  let compared = 0;
+  github.rest.repos.compareCommitsWithBasehead = async () => { compared += 1; return { data: { files: [] } }; };
+  const out = await decide.requestCopilotReview({
+    github, core, context, env: { ...COPILOT_ENV, AUTO_APPROVE_EXCLUDE_HEADS: 'steerspec-sync/**' },
+  });
+  assert.equal(out, 'skipped');
+  assert.equal(requested.length, 0);
+  assert.equal(compared, 0);
+  const control = await decide.requestCopilotReview({ github, core, context, env: COPILOT_ENV });
+  assert.equal(control, 'requested');
+});

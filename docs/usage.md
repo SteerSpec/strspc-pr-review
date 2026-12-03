@@ -156,7 +156,8 @@ When it applies, every run that `pull_request_target` starts ends in **Startup f
 and the annotation *"GitHub restricts `pull_request_target` on public repositories by default"*. Runs from
 `workflow_run`, `check_run` and `pull_request_review` still happen, so PRs can still be approved once CI finishes. That makes
 it look half-working. What breaks is whatever only `pull_request_target` carries: `request-copilot-review`
-never requests Copilot, and a PR whose CI never runs gets no evaluation at all.
+never requests Copilot, and a PR whose CI never runs waits for the next scheduled or manual sweep,
+or is never evaluated if the caller has neither trigger.
 
 Allow the event with a repository policy scoped to the caller workflow. The rule allows only the
 events it names for the workflows it matches, so list every trigger in the caller's `on:` block. This

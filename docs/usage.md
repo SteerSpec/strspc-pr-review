@@ -152,10 +152,10 @@ own, and has enforced that default since December 2, 2026. Private and internal 
 affected. See [GitHub's default policy for
 `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
 
-When it applies, every run the PR events start ends in **Startup failure**, with no jobs and the
-annotation *"GitHub restricts `pull_request_target` on public repositories by default"*. Runs from
-`workflow_run` and `check_run` still happen, so PRs can still be approved once CI finishes. That makes
-it look half-working. What breaks is whatever only the PR events carry: `request-copilot-review`
+When it applies, every run that `pull_request_target` starts ends in **Startup failure**, with no jobs
+and the annotation *"GitHub restricts `pull_request_target` on public repositories by default"*. Runs from
+`workflow_run`, `check_run` and `pull_request_review` still happen, so PRs can still be approved once CI finishes. That makes
+it look half-working. What breaks is whatever only `pull_request_target` carries: `request-copilot-review`
 never requests Copilot, and a PR whose CI never runs gets no evaluation at all.
 
 Allow the event with a repository policy scoped to the caller workflow. The rule allows only the

@@ -145,6 +145,41 @@ Two consequences:
   have the workflow yet, so the PR that *adds* this file needs a human approval or an admin bypass.
   Every PR after it is handled automatically.
 
+### Allow `pull_request_target` on a public repo
+
+GitHub blocks `pull_request_target` on a **public** repository that has no Actions event policy of its
+own, and has enforced that default since December 2, 2026. Private and internal repositories are not
+affected. See [GitHub's default policy for
+`pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+
+When it applies, every run the PR events start ends in **Startup failure**, with no jobs and the
+annotation *"GitHub restricts `pull_request_target` on public repositories by default"*. Runs from
+`workflow_run` and `check_run` still happen, so PRs can still be approved once CI finishes. That makes
+it look half-working. What breaks is whatever only the PR events carry: `request-copilot-review`
+never requests Copilot, and a PR whose CI never runs gets no evaluation at all.
+
+Allow the event with a repository policy scoped to the caller workflow. The rule allows only the
+events it names for the workflows it matches, so list every trigger in the caller's `on:` block. This
+needs admin on the repository:
+
+```bash
+gh api -X POST repos/<owner>/<repo>/actions/policies \
+  -H 'X-GitHub-Api-Version: 2026-03-10' --input - <<'EOF'
+{
+  "name": "allow-pull-request-target",
+  "enforcement": "active",
+  "conditions": {"workflow_path": {"include": [".github/workflows/pr-auto-approve.yml"], "exclude": []}},
+  "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events":
+    ["pull_request_target", "pull_request_review", "check_run", "workflow_run", "schedule", "workflow_dispatch"]}}]
+}
+EOF
+```
+
+For several repos, create the same policy once at organization level (`orgs/<org>/actions/policies`)
+with `repository_name` alongside `workflow_path` in `conditions`. Scoping it to this one workflow
+keeps the default block in place for every other workflow, which is where an unsafe
+`pull_request_target` would usually live.
+
 ### If your CI is GitHub Actions, you need `workflow_run`
 
 `check_run` alone isn't enough, and the failure is silent. GitHub Actions creates its check runs with

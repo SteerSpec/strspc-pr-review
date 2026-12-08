@@ -78,9 +78,11 @@ repository variable of the same name.
 | `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_ALLOWED` | `protected-paths-allowed` |
 | `STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_WORKFLOWS` | `protected-paths-workflows` |
 | `STRSPC_PR_AUTO_APPROVE_COPILOT_CLEAN_ON` | `copilot-clean-on` |
-| `STRSPC_PR_AUTO_APPROVE_PROMOTION_BRANCHES` | `promotion-branches` |
-| `STRSPC_PR_AUTO_APPROVE_RELEASE_BRANCHES` | `release-branches` |
-| `STRSPC_PR_AUTO_APPROVE_RELEASE_AUTHOR` | `release-author` |
+| `STRSPC_PR_AUTO_APPROVE_EXCLUDE_HEADS` | `exclude-heads` |
+| `STRSPC_PR_AUTO_APPROVE_EXCLUDE_BASES` | `exclude-bases` |
+| `STRSPC_PR_AUTO_APPROVE_PROMOTION_BRANCHES` | `promotion-branches` (deprecated) |
+| `STRSPC_PR_AUTO_APPROVE_RELEASE_BRANCHES` | `release-branches` (deprecated) |
+| `STRSPC_PR_AUTO_APPROVE_RELEASE_AUTHOR` | `release-author` (deprecated) |
 | `STRSPC_PR_AUTO_APPROVE_ALLOW_NO_CHECKS` | `allow-no-checks` |
 | `STRSPC_PR_AUTO_APPROVE_COMPANION_WORKFLOW` | `companion-workflow` |
 | `STRSPC_PR_AUTO_APPROVE_REQUEST_COPILOT_REVIEW` | `request-copilot-review` |

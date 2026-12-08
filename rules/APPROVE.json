@@ -6,9 +6,9 @@
     "description": "When the action may approve a pull request, and when it must refuse or take an approval back."
   },
   "rule_set": {
-    "version": "0.1.53",
-    "timestamp": "2026-12-01T19:23:40Z",
-    "hash": "blake3:61f2c3713d2fea664b9526225010682e33d5a41d11a7eaec086198a6fac17726"
+    "version": "0.1.54",
+    "timestamp": "2026-12-03T17:51:01Z",
+    "hash": "blake3:f05aaff3c8db3b78316f06beb507e05b3ce58e2a4ed2301f9aee025b98ee7921"
   },
   "rules": [
     {
@@ -369,6 +369,15 @@
       "body": "Unless protected-paths-workflows is off, the action MUST treat a changed file under .github/workflows/ or .github/actions/ as matching protected-paths, since a check from a pull_request workflow runs the definition on the pull request's own head.",
       "added_by": "github:pleberre",
       "added_at": "2026-12-01",
+      "supersedes": null
+    },
+    {
+      "id": "APPROVE-041",
+      "revision": 0,
+      "state": "D",
+      "body": "The action MUST NOT approve, withdraw an approval of, or comment on a pull request whose head branch matches a configured exclude-heads glob or whose base branch matches a configured exclude-bases glob.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-03",
       "supersedes": null
     }
   ],

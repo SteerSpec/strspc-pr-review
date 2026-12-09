@@ -18,5 +18,8 @@ evaluator:
 cache:
   ttl: 24h
 
-fail_on:
-  - I
+# No fail_on while the provider is null: strspc 1.53.0 refuses a fail_on that
+# no evaluator can act on (SPCFGFAIL-004), and without one no violation could
+# fail the check anyway. Restore it with an evaluator.
+# fail_on:
+#   - I

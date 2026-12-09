@@ -1,7 +1,7 @@
 # SteerSpec configuration for strspc-pr-review.
 # Schema: https://steerspec.dev/schemas/config/v1.json
 rules:
-  - source: github://SteerSpec/strspc-rules@v1.30.0/rules/core
+  - source: github://SteerSpec/strspc-rules@v1.31.0/rules/core
     scope: global
 
   # This repository's own rules (dev.steerspec.prreview realm). They govern the
@@ -18,5 +18,8 @@ evaluator:
 cache:
   ttl: 24h
 
-fail_on:
-  - I
+# No fail_on while the provider is null: strspc 1.53.0 refuses a fail_on that
+# no evaluator can act on (SPCFGFAIL-004), and without one no violation could
+# fail the check anyway. Restore it with an evaluator.
+# fail_on:
+#   - I

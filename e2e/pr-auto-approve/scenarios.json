@@ -61,7 +61,9 @@
     "companion-workflow": "Needs strspc-pr-approval installed beside this action in the sandbox, racing on one event; unit tests cover the file match.",
     "protected-paths-allowed": "Every sandbox PR has the same author and committer, so a party outside the list cannot be shown; unit tests cover each party, the case rules and the commit limits.",
     "slack-channel": "The sandbox has no Slack workspace to assert against.",
-    "slack-bot-token": "The sandbox has no Slack workspace to assert against."
+    "slack-bot-token": "The sandbox has no Slack workspace to assert against.",
+    "exclude-heads": "The skip happens before any API read or write, so the sandbox would only show a decision line; unit tests cover the head globs, the payload events and the sweep filter.",
+    "exclude-bases": "Same gate as exclude-heads on the base ref, before any API read or write; unit tests cover it on payload events and in the sweep."
   },
   "groups": [
     "core",
@@ -609,6 +611,7 @@
     "APPROVE-032": "Needs a rerun caught between being queued and starting; unit tests cover the ordering.",
     "APPROVE-033": "The sandbox reviewer is a user posting reviews, so no Copilot request is ever pending there; unit tests cover the GraphQL lookup with the shape seen live on #179.",
     "APPROVE-038": "Needs both callers racing on one event with the strspc-pr-approval job caught mid-run; unit tests cover the filter.",
-    "APPROVE-039": "Needs a check to fail in the moment between the check gate and the approval; unit tests cover the re-read."
+    "APPROVE-039": "Needs a check to fail in the moment between the check gate and the approval; unit tests cover the re-read.",
+    "APPROVE-041": "An excluded PR is skipped before the action reads or writes anything about it; unit tests show no review, dismissal or comment call is made, on events and in the sweep."
   }
 }

@@ -18,6 +18,11 @@
 //                               base, whose release-please PRs take the release
 //                               path; see release.js
 //   AUTO_APPROVE_RELEASE_AUTHOR — login that must have authored a release PR
+//                               (these three are deprecated: strspc-pr-approval
+//                               handles promotions and releases)
+//   AUTO_APPROVE_EXCLUDE_HEADS — comma-separated head-branch globs this action
+//                               leaves alone; see excludedBy
+//   AUTO_APPROVE_EXCLUDE_BASES — the same for base branches
 //   AUTO_APPROVE_PROTECTED_PATHS — comma-separated globs whose change stops
 //                               auto-approval (default: off); see evaluateProtectedPaths
 //   AUTO_APPROVE_PROTECTED_PATHS_MODE — approve, manual (default) or allowlist
@@ -576,6 +581,49 @@ function filesMatchPaths(filenames, globs) {
   return filenames.every((f) => res.some((re) => re.test(f)));
 }
 
+// exclude-heads / exclude-bases: branch globs naming the PRs another action
+// owns (strspc-pr-approval's promotions, releases and bot housekeeping), so the
+// two never act on the same PR. `*` stays within one path segment and `**`
+// crosses them, as in the path globs above. Empty means nothing is excluded.
+function getBranchGlobs(env, key) {
+  return String((env && env[key]) || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+function getExcludeHeads(env = process.env) { return getBranchGlobs(env, 'AUTO_APPROVE_EXCLUDE_HEADS'); }
+function getExcludeBases(env = process.env) { return getBranchGlobs(env, 'AUTO_APPROVE_EXCLUDE_BASES'); }
+
+// The reason a PR is excluded, or null. A PR without a head or base ref is
+// not excluded here: the base-branch and same-repo gates already refuse it.
+function excludedBy(pr, env = process.env) {
+  const head = pr && pr.head && pr.head.ref;
+  const base = pr && pr.base && pr.base.ref;
+  const hit = (ref, globs) => (ref ? globs.find((g) => globToRegExp(g).test(ref)) : undefined);
+  const h = hit(head, getExcludeHeads(env));
+  if (h) return `head '${head}' matches exclude-heads '${h}'`;
+  const b = hit(base, getExcludeBases(env));
+  if (b) return `base '${base}' matches exclude-bases '${b}'`;
+  return null;
+}
+
+// promotion-branches, release-branches and release-author moved to
+// strspc-pr-approval, which owns the PRs that get no Copilot review. They keep
+// working until the next major; a caller that still sets one is told so once.
+const DEPRECATED_INPUTS = [
+  ['promotion-branches', 'AUTO_APPROVE_PROMOTION_BRANCHES'],
+  ['release-branches', 'AUTO_APPROVE_RELEASE_BRANCHES'],
+  ['release-author', 'AUTO_APPROVE_RELEASE_AUTHOR'],
+];
+function deprecatedInputsInUse(env = process.env) {
+  return DEPRECATED_INPUTS.filter(([, key]) => String((env && env[key]) || '').trim()).map(([name]) => name);
+}
+function warnDeprecatedInputs(core, env = process.env) {
+  const used = deprecatedInputsInUse(env);
+  if (!used.length || !core || typeof core.warning !== 'function') return;
+  core.warning(`pr-auto-approve: ${used.join(', ')} ${used.length > 1 ? 'are' : 'is'} deprecated and will be ` +
+    'removed in v2: strspc-pr-approval approves promotions and releases ' +
+    '(https://github.com/SteerSpec/strspc-pr-approval). Move them there, and set exclude-heads/exclude-bases ' +
+    'to the PRs it handles.');
+}
+
 // protected-paths: globs whose change stops auto-approval unless the mode
 // lets the PR through. Empty means the feature is off.
 function getProtectedPaths(env = process.env) {
@@ -1003,6 +1051,12 @@ async function requestCopilotReview({ github, context, core, env = process.env }
   try {
     const { owner, repo } = context.repo;
     const pr = context.payload.pull_request;
+    // An excluded PR is another action's (APPROVE-041): no request either.
+    const excluded = excludedBy(pr, env);
+    if (excluded) {
+      core.info(`pr-auto-approve: excluded: ${excluded}; not requesting a review`);
+      return 'skipped';
+    }
     if (findPromotionPair(pr, getPromotionPairs(env)) || findReleaseRoute(pr, getReleaseRoutes(env))) {
       core.info('pr-auto-approve: promotion or release PR does not need Copilot; not requesting a review');
       return 'skipped';
@@ -1190,6 +1244,7 @@ function isSweep(context) {
 }
 
 async function decide(args) {
+  warnDeprecatedInputs(args.core);
   return isSweep(args.context) ? sweep(args) : evaluate(args);
 }
 
@@ -1221,7 +1276,8 @@ async function sweep({ github, botGithub = github, context, core, sleep = defaul
   // qualify leaves no decision line behind.
   const admit = (p) => !p.draft &&
     p.base && BASE_BRANCHES.has(p.base.ref) &&
-    p.head && p.head.repo && p.head.repo.full_name === `${owner}/${repo}`;
+    p.head && p.head.repo && p.head.repo.full_name === `${owner}/${repo}` &&
+    !excludedBy(p);
   // Page by page, and no further than the cap needs: a repo with hundreds of
   // open PRs must not cost hundreds of list calls every tick.
   const PER_PAGE = 100;
@@ -1540,6 +1596,11 @@ async function decideInner({
   if (!pr.head || !pr.head.repo || pr.head.repo.full_name !== `${owner}/${repo}`) {
     return setDecision('skip', 'PR head repo does not match current repo', COMMENT.NONE);
   }
+
+  // Another action owns this PR: no approval, no withdrawal, no comment. Before
+  // every read and write below, so the two never act on the same PR.
+  const excluded = excludedBy(pr);
+  if (excluded) return setDecision('skip', `excluded: ${excluded}`, COMMENT.NONE);
 
   // Never self-approve — GitHub blocks it anyway, and in prod this guard
   // is load-bearing. Exception: inside sandbox repos the e2e harness runs
@@ -2285,6 +2346,10 @@ module.exports.countSuppressedComments = countSuppressedComments;
 module.exports.overviewBlocker = overviewBlocker;
 module.exports.getCopilotCleanOn = getCopilotCleanOn;
 module.exports.getBaseBranches = getBaseBranches;
+module.exports.getExcludeHeads = getExcludeHeads;
+module.exports.getExcludeBases = getExcludeBases;
+module.exports.excludedBy = excludedBy;
+module.exports.deprecatedInputsInUse = deprecatedInputsInUse;
 module.exports.parseCommitType = parseCommitType;
 module.exports.parseRoundsByType = parseRoundsByType;
 module.exports.resolveThreshold = resolveThreshold;

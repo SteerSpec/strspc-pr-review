@@ -99,6 +99,13 @@ If you add an `actions/checkout` step to this workflow, that reasoning collapses
 It also makes the fork guard (`head.repo.full_name == github.repository`) load-bearing rather than
 defensive. Keep it.
 
+On a **public** repo, GitHub blocks `pull_request_target` unless an Actions event policy allows it.
+Check with `gh api 'repos/<owner>/<repo>/actions/policies?has_parents=true'`, which includes org
+policies. With no policy, the `pull_request_target` runs end in **Startup failure** while `workflow_run` runs still approve, so it
+looks half-working. Add the policy from `docs/usage.md#allow-pull_request_target-on-a-public-repo`,
+scoped to the caller's path and listing every trigger in its `on:`. Changing an org or repo policy is
+the user's call: hand them the command rather than running it.
+
 ### Base branch comes from one variable
 
 `STRSPC_PR_AUTO_APPROVE_BASE_BRANCH` (comma-separated, default `main`) feeds both the job `if:`

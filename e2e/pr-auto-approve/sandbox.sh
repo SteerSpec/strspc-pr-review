@@ -129,6 +129,15 @@ setup() {
 
 has_branch() { gh api "repos/$REPO/branches/$1" >/dev/null 2>&1; }
 
+# Polls until GET /branches/$1, the read create_pr branches from, returns $2.
+wait_for_branch_sha() { # branch, sha
+  local deadline=$(($(date +%s) + 60))
+  until [[ "$(gh api "repos/$REPO/branches/$1" -q .commit.sha 2>/dev/null)" == "$2" ]]; do
+    (($(date +%s) < deadline)) || fail "$1 still does not read as ${2:0:8} 60s after it was moved"
+    sleep 2
+  done
+}
+
 raw() { # repo, path, ref
   gh api "repos/$1/contents/$2?ref=$3" -H 'Accept: application/vnd.github.raw'
 }
@@ -299,6 +308,11 @@ restore() {
   else
     gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/develop -f sha="$sha" >/dev/null
   fi
+  # Right after the force-move, the branches API can still return develop's old
+  # head. A scenario branching from it then carries the previous scenario's
+  # commits, and its PR changes files it never touched. Hand over only once
+  # develop reads as the SHA set here.
+  wait_for_branch_sha develop "$sha"
 }
 
 # Scenarios change the library on their own branches only, so this repairs a main

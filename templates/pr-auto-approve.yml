@@ -267,7 +267,7 @@ jobs:
           # protected-paths-workflows to 'off' to opt out; mode 'approve' also
           # drops them). Add 'rules/**,.strspc/**' plus the scripts, manifests,
           # lockfiles and linter configs those workflows run or read. See
-          # docs/protected-paths.md in this repo.
+          # docs/protected-paths.md in SteerSpec/strspc-pr-review.
           protected-paths: ${{ vars.STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS }}
           protected-paths-mode: ${{ vars.STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_MODE }}
           protected-paths-allowed: ${{ vars.STRSPC_PR_AUTO_APPROVE_PROTECTED_PATHS_ALLOWED }}

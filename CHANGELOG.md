@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.13.0...v1.14.0) (2026-12-09)
+
+
+### Features
+
+* exclude-heads/exclude-bases, and deprecate promotion and release inputs ([#246](https://github.com/SteerSpec/strspc-pr-review/issues/246)) ([3c9c931](https://github.com/SteerSpec/strspc-pr-review/commit/3c9c9314909392a1c1dd223a405fa1ead2d5b52b))
+
 ## [1.13.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.3...v1.13.0) (2026-12-03)
 
 

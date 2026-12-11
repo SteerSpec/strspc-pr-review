@@ -45,7 +45,10 @@ fi
 ACTION_REPO="${ACTION_REPO:-SteerSpec/strspc-pr-review}"
 BOT_LOGIN="${E2E_APPROVER_LOGIN:-cnslr-bt}"
 REVIEWER_LOGIN="${E2E_REVIEWER_LOGIN:-pleberre}"
-WORKFLOW=.github/workflows/pr-auto-approve.yml
+WORKFLOW=.github/workflows/auto-approve.yml
+# The caller's name before 2026-12, as the README then prescribed. sync removes
+# it, or both files would run on every event.
+LEGACY_WORKFLOW=.github/workflows/pr-auto-approve.yml
 CI=.github/workflows/ci.yml
 # The real testbed's library, which Copilot reviews the fixtures against.
 TESTBED_FILES=(src/stats.js src/stats.test.js)
@@ -242,6 +245,12 @@ put() { # path, content
   log "updated $1"
 }
 
+drop() { # path
+  raw "$REPO" "$1" main >/dev/null 2>&1 || return 0
+  delete_file main "$1" "chore(e2e): remove $1"
+  log "removed $1"
+}
+
 # A profile unsets a variable by deleting the repo's copy, which would expose an
 # org variable of the same name and change what the scenario tests. sandbox-vars.sh
 # creates such variables on purpose, so this also catches a run it left behind.
@@ -259,6 +268,7 @@ sync() {
   reset_prs
   caller=$(render_caller "$sha") || fail "template at $sha lacks the expected uses:/bot-github-token: lines"
   put "$WORKFLOW" "$caller"
+  drop "$LEGACY_WORKFLOW"
   gh variable set STRSPC_PR_AUTO_APPROVE_BOT_LOGIN -R "$REPO" --body "$BOT_LOGIN"
   if $REAL; then
     put "$CI" "$(real_ci_workflow)"

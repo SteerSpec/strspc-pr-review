@@ -18,7 +18,7 @@
 #         WAIT_FOR_COPILOT_SECONDS}, visible to the sandbox repo ONLY
 #   repo  STRSPC_PR_AUTO_APPROVE_ROUNDS_BY_TYPE override; PR_AUTO_APPROVE_BOT_LOGIN
 #         removed so the bot login can only come from the new org variable
-#   main  .github/workflows/pr-auto-approve.yml regenerated from the template at
+#   main  .github/workflows/auto-approve.yml regenerated from the template at
 #         $ACTION_SHA (pinned there too, since it is unreleased); ci.yml widened
 #         to PRs against develop
 #   develop branch created, for the base-branch override scenario
@@ -38,7 +38,7 @@ BOT_LOGIN="${BOT_LOGIN:-cnslr-bt}"
 REVIEWER_LOGIN="${REVIEWER_LOGIN:-pleberre}"
 STATE_DIR="${STATE_DIR:-$HOME/.cache/strspc-e2e/$ORG-$REPO_NAME}"
 
-WORKFLOW=.github/workflows/pr-auto-approve.yml
+WORKFLOW=.github/workflows/auto-approve.yml
 CI=.github/workflows/ci.yml
 P=STRSPC_PR_AUTO_APPROVE_
 ORG_VARS="BOT_LOGIN BASE_BRANCH ROUNDS_BY_TYPE WAIT_FOR_COPILOT_SECONDS"

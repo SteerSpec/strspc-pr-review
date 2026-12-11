@@ -6,9 +6,9 @@
     "description": "When the action may approve a pull request, and when it must refuse or take an approval back."
   },
   "rule_set": {
-    "version": "0.1.54",
-    "timestamp": "2026-12-03T17:51:01Z",
-    "hash": "blake3:f05aaff3c8db3b78316f06beb507e05b3ce58e2a4ed2301f9aee025b98ee7921"
+    "version": "0.1.56",
+    "timestamp": "2026-12-11T11:37:04Z",
+    "hash": "blake3:e568821e6d3daa9ab421877f7e95e7b06596f7b5723532d73b89f1ff342bb3c4"
   },
   "rules": [
     {
@@ -49,9 +49,9 @@
     },
     {
       "id": "APPROVE-005",
-      "revision": 1,
+      "revision": 2,
       "state": "D",
-      "body": "Subject to APPROVE-003, the action MAY approve a pull request that has reached its rounds threshold whatever commit the latest Copilot review covers and whatever comments, issues or verdict it carries, so that a review that never clears cannot wedge the pull request.",
+      "body": "Subject to APPROVE-003 and APPROVE-042, the action MAY approve a pull request that has reached its rounds threshold whatever commit the latest Copilot review covers and whatever comments, issues or verdict it carries, so that a review that never clears cannot wedge the pull request.",
       "added_by": "github:pleberre",
       "added_at": "2026-10-31",
       "supersedes": null
@@ -378,6 +378,15 @@
       "body": "The action MUST NOT approve, withdraw an approval of, or comment on a pull request whose head branch matches a configured exclude-heads glob or whose base branch matches a configured exclude-bases glob.",
       "added_by": "github:pleberre",
       "added_at": "2026-12-03",
+      "supersedes": null
+    },
+    {
+      "id": "APPROVE-042",
+      "revision": 0,
+      "state": "D",
+      "body": "The action MUST NOT approve a pull request on its rounds threshold while the latest Copilot review covers the current head commit and lists an open or previously missed finding of high or critical severity.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-11",
       "supersedes": null
     }
   ],

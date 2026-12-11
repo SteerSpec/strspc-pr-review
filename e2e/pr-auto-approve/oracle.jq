@@ -98,6 +98,26 @@ def probe:
        ]}
   end;
 
+# High and critical findings still listed: severity icons inside the top-level
+# "N open issues" and "N previously missed issues" blocks, fences removed.
+# Mirrors countHighFindings in decide.js (APPROVE-042).
+def high_findings:
+  (. // "" | unfenced) as $t
+  | reduce ($t | match("<details\\b[^>]*>|</details\\s*>"; "gi")) as $m ({depth: 0, start: 0, count: 0};
+      if ($m.string | startswith("</") | not) then
+        (if .depth == 0 then .start = $m.offset else . end) | .depth += 1
+      elif .depth > 0 then
+        .depth -= 1
+        | if .depth == 0 then
+            ($t[.start:$m.offset]) as $b
+            | ([$b | capture("<summary\\b[^>]*>(?<s>[\\s\\S]*?)</summary>"; "i") | .s][0] // "" | gsub("<[^>]*>"; "") | trimmed) as $label
+            | if ($label | test("^\\d+\\s+(open issues?|previously missed issues?)$"; "i"))
+              then .count += ([$b | match("\\balt\\s*=\\s*[\"']\\s*(High|Critical)\\s+severity\\s*[\"']"; "gi")] | length)
+              else . end
+          else . end
+      else . end)
+  | .count;
+
 # Why the body blocks approval, as a regex for the action's reason after
 # "latest Copilot review "; "" when it proves the review clean.
 def body_blocker($clean_on):
@@ -123,7 +143,10 @@ def expect:
     elif ($real | length) == 0 then {decision: "skip", reason: "^no Copilot review yet"}
     else ($real | last) as $l
     | if $l.state == "CHANGES_REQUESTED" then {decision: "skip", reason: "^latest Copilot review requested changes"}
-      elif ([$real[] | select(no_files | not)] | length) >= $in.threshold then {decision: "approved", reason: "^\($in.threshold)-rounds"}
+      elif ([$real[] | select(no_files | not)] | length) >= $in.threshold then
+        (if $l.commit_id == $in.head and (($l.body // "") | high_findings) > 0
+         then {decision: "skip", reason: "^rounds threshold reached, but the latest Copilot review of "}
+         else {decision: "approved", reason: "^\($in.threshold)-rounds"} end)
       elif $l.commit_id != $in.head then {decision: "skip", reason: "^latest Copilot review is for an older commit"}
       elif ($l | no_files) then {decision: "skip", reason: "^latest Copilot review says it could not review any files"}
       elif $l.comments > 0 then {decision: "skip", reason: "^latest Copilot review has \($l.comments) comments"}

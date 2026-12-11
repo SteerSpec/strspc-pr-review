@@ -2,11 +2,11 @@
 
 <img src="https://steerspec.dev/assets/logo-transparent.svg" alt="SteerSpec logo" width="96" height="96">
 
-# PR Auto-Approve (Copilot)
+# SteerSpec PR Review
 
 **A GitHub Action that approves a pull request, as a bot account, once CI is green and GitHub Copilot's review is clean, for maintainers whose rulesets require an approving review that nobody is available to give.**
 
-[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-PR%20Auto--Approve-161B22?labelColor=161B22&logo=github&logoColor=3FB950)](https://github.com/marketplace/actions/pr-auto-approve-copilot)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-SteerSpec%20PR%20Review-161B22?labelColor=161B22&logo=github&logoColor=3FB950)](https://github.com/marketplace/actions/pr-auto-approve-copilot)
 [![CI](https://github.com/SteerSpec/strspc-pr-review/actions/workflows/test-pr-auto-approve.yml/badge.svg)](https://github.com/SteerSpec/strspc-pr-review/actions/workflows/test-pr-auto-approve.yml)
 [![Release](https://img.shields.io/github/v/release/SteerSpec/strspc-pr-review?labelColor=161B22&color=161B22)](https://github.com/SteerSpec/strspc-pr-review/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-161B22.svg?labelColor=161B22)](LICENSE)

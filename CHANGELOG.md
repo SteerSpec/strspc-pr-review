@@ -1,5 +1,79 @@
 # Changelog
 
+## [1.14.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.13.0...v1.14.0) (2026-12-09)
+
+
+### Features
+
+* exclude-heads/exclude-bases, and deprecate promotion and release inputs ([#246](https://github.com/SteerSpec/strspc-pr-review/issues/246)) ([3c9c931](https://github.com/SteerSpec/strspc-pr-review/commit/3c9c9314909392a1c1dd223a405fa1ead2d5b52b))
+
+## [1.13.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.3...v1.13.0) (2026-12-03)
+
+
+### Features
+
+* protect workflow and action definitions by default ([#236](https://github.com/SteerSpec/strspc-pr-review/issues/236)) ([e78389a](https://github.com/SteerSpec/strspc-pr-review/commit/e78389a912c1b90e1766f845b98e119adf811f86))
+
+## [1.12.3](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.2...v1.12.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* guard the caller template's check_run branch against fork PRs ([#227](https://github.com/SteerSpec/strspc-pr-review/issues/227)) ([ec96751](https://github.com/SteerSpec/strspc-pr-review/commit/ec9675113671b669a1b00530307ced9f95478be4))
+* name actions: read when the workflow-run lookup is refused ([#226](https://github.com/SteerSpec/strspc-pr-review/issues/226)) ([70eeeb2](https://github.com/SteerSpec/strspc-pr-review/commit/70eeeb2532c0011e73b76f7a92e9bfb532cefc9e))
+
+## [1.12.2](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.1...v1.12.2) (2026-11-27)
+
+
+### Bug Fixes
+
+* ignore sweep runs of this job and of strspc-pr-approval as checks ([#217](https://github.com/SteerSpec/strspc-pr-review/issues/217)) ([85b94f8](https://github.com/SteerSpec/strspc-pr-review/commit/85b94f8f21cb7c9cae12a204bd8e76c7aeed909d))
+
+## [1.12.1](https://github.com/SteerSpec/strspc-pr-review/compare/v1.12.0...v1.12.1) (2026-11-26)
+
+
+### Bug Fixes
+
+* re-read the checks after approving and withdraw on a failed one ([#213](https://github.com/SteerSpec/strspc-pr-review/issues/213)) ([fe85277](https://github.com/SteerSpec/strspc-pr-review/commit/fe852775982505ac8e9e1db067b4aa5f0f586c0b))
+
+## [1.12.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.11.1...v1.12.0) (2026-11-16)
+
+
+### Features
+
+* explain a blocking skip in one sticky PR comment ([#206](https://github.com/SteerSpec/strspc-pr-review/issues/206)) ([4bdb59f](https://github.com/SteerSpec/strspc-pr-review/commit/4bdb59f2ff4a0c959089fdf9c8dbec6c55d3eedc))
+* ignore strspc-pr-approval's unfinished check from its own workflow file ([#208](https://github.com/SteerSpec/strspc-pr-review/issues/208)) ([3275a16](https://github.com/SteerSpec/strspc-pr-review/commit/3275a16c3f5f834c75412148746a032b2885323a))
+* sweep open PRs on a schedule when their re-trigger never arrived ([#205](https://github.com/SteerSpec/strspc-pr-review/issues/205)) ([73ee46b](https://github.com/SteerSpec/strspc-pr-review/commit/73ee46b3fca91361ec77a65d8213e13ec30306a8))
+
+## [1.11.1](https://github.com/SteerSpec/strspc-pr-review/compare/v1.11.0...v1.11.1) (2026-11-09)
+
+
+### Bug Fixes
+
+* **pr-auto-approve:** keep waiting for Copilot while other checks are pending ([#199](https://github.com/SteerSpec/strspc-pr-review/issues/199)) ([ebc4769](https://github.com/SteerSpec/strspc-pr-review/commit/ebc476902486bc4c893f8fb8322a962cfab499c9))
+
+## [1.11.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.10.3...v1.11.0) (2026-11-06)
+
+
+### Features
+
+* add protected paths to the approval gate ([#185](https://github.com/SteerSpec/strspc-pr-review/issues/185)) ([d835b67](https://github.com/SteerSpec/strspc-pr-review/commit/d835b678c998418f7be5ba06b468d0db3370574a))
+
+## [1.10.3](https://github.com/SteerSpec/strspc-pr-review/compare/v1.10.2...v1.10.3) (2026-11-05)
+
+
+### Bug Fixes
+
+* read a pending Copilot review request from GraphQL, not REST ([#183](https://github.com/SteerSpec/strspc-pr-review/issues/183)) ([5407418](https://github.com/SteerSpec/strspc-pr-review/commit/5407418c9c2857d36bff9698d8898c39c7c2492e))
+* withdraw the bot approval when a check fails on the approved head ([#179](https://github.com/SteerSpec/strspc-pr-review/issues/179)) ([26c9d88](https://github.com/SteerSpec/strspc-pr-review/commit/26c9d887e6467345c804e60f3b30f88cebeafad8))
+
+## [1.10.2](https://github.com/SteerSpec/strspc-pr-review/compare/v1.10.1...v1.10.2) (2026-11-05)
+
+
+### Bug Fixes
+
+* retry transient GitHub 5xx errors and dropped connections inside the action ([#175](https://github.com/SteerSpec/strspc-pr-review/issues/175)) ([ac11e5b](https://github.com/SteerSpec/strspc-pr-review/commit/ac11e5b8fc8f2b367fc6ac1c04fead0a33b0b0ae))
+
 ## [1.10.1](https://github.com/SteerSpec/strspc-pr-review/compare/v1.10.0...v1.10.1) (2026-11-03)
 
 

@@ -90,8 +90,11 @@ backup() {
   # script edits and restores only $WORKFLOW, so it needs that done first.
   raw "$REPO" "$WORKFLOW" >/dev/null 2>&1 \
     || die "$WORKFLOW is not on $REPO main: run 'sandbox.sh sync <sha>' first"
-  if raw "$REPO" "$LEGACY_WORKFLOW" >/dev/null 2>&1; then
+  local legacy
+  if legacy=$(gh api "repos/$REPO/contents/$LEGACY_WORKFLOW?ref=main" --jq .sha 2>&1); then
     die "$LEGACY_WORKFLOW is still on $REPO main: run 'sandbox.sh sync <sha>' first"
+  elif [[ "$legacy" != *"HTTP 404"* ]]; then
+    die "cannot tell whether $LEGACY_WORKFLOW is on $REPO main: $legacy"
   fi
   mkdir -p "$STATE_DIR"
   log "backing up to $STATE_DIR"

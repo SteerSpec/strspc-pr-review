@@ -3,7 +3,7 @@ name: PR Auto-Approve (Copilot)
 # This IS the live workflow for this repo -- not a template to copy anywhere.
 #
 # Generated from templates/pr-auto-approve.yml in SteerSpec/strspc-pr-review
-# (v1.12.0) with only the per-repo values changed: secrets.BOT_TOKEN and the
+# (v1.14.0) with only the per-repo values changed: secrets.BOT_TOKEN and the
 # workflow_run list. Settings come from STRSPC_PR_AUTO_APPROVE_* variables, so
 # policy changes need no edit here; re-sync with the pr-caller-sync skill.
 #
@@ -282,6 +282,15 @@ jobs:
           # 'Needs a closer look', whose sentence can still name a finding.
           copilot-clean-on: ${{ vars.STRSPC_PR_AUTO_APPROVE_COPILOT_CLEAN_ON }}
 
+          # Head- and base-branch globs whose PRs this action leaves alone, for
+          # the ones strspc-pr-approval handles, e.g. heads
+          # 'develop,release-please--**,chore/sync-release-*,chore/core-*,steerspec-sync/**'
+          # (default: none).
+          exclude-heads: ${{ vars.STRSPC_PR_AUTO_APPROVE_EXCLUDE_HEADS }}
+          exclude-bases: ${{ vars.STRSPC_PR_AUTO_APPROVE_EXCLUDE_BASES }}
+
+          # Deprecated, removed in v2 (strspc-pr-approval approves promotions and
+          # releases): the next three keep working until then.
           # head:base pairs approved without a Copilot review, e.g. 'develop:main'
           # (default: off). The action proves every commit came from an approved
           # PR, and each base must also be in base-branch.

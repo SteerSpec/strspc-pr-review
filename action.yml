@@ -1,4 +1,4 @@
-name: 'PR Auto-Approve (Copilot)'
+name: 'SteerSpec PR Review'
 description: >-
   Automatically approves pull requests when GitHub Copilot's review is clean
   or after a configurable number of review rounds.

@@ -241,7 +241,7 @@ jobs:
 
           # Everything below is read from Actions variables (org-level, overridable
           # per repo — see the top of this file). Leave a variable unset to get the
-          # action's default. See the README's Inputs table for each value's format.
+          # action's default. See docs/inputs.md in this repo for each value's format.
 
           # Base branch(es) PRs must target, comma-separated (default: main).
           # Also drives the job if: above.

@@ -21,7 +21,19 @@ Not approving? Every run logs a `reason`, also available as the `reason` output.
 | `latest Copilot review is for an older commit (...)` | You pushed after Copilot reviewed, so its verdict predates the current head. Wait for Copilot to re-review the new commit |
 | `latest Copilot review has no commit_id...` | The review carries no commit, so it can't be tied to the head. This is unexpected from real Copilot reviews, so check the reviewer really is Copilot and not a synthetic review posted without a `commit_id` |
 
+### PRs left to strspc-pr-approval
+
+| `reason` | Cause and fix |
+| -------- | ------------- |
+| `head '…' matches exclude-heads '…'`<br>`base '…' matches exclude-bases '…'` | Expected: [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) handles this PR and posts its own check. If it shouldn't be excluded, narrow `exclude-heads` or `exclude-bases` |
+
+A run that still sets `promotion-branches`, `release-branches` or `release-author` logs a warning that
+they are deprecated and go in v2. Move those PRs to strspc-pr-approval and set `exclude-heads` to
+match them.
+
 ### Promotions that skip
+
+The promotion path is deprecated and goes in v2.
 
 | `reason` | Cause and fix |
 | -------- | ------------- |
@@ -33,6 +45,8 @@ Not approving? Every run logs a `reason`, also available as the `reason` output.
 | `commit list does not include the evaluated head …` | The head was force-pushed during the run. The next run re-evaluates it |
 
 ### Release PRs that skip
+
+The release path is deprecated and goes in v2.
 
 | `reason` | Cause and fix |
 | -------- | ------------- |

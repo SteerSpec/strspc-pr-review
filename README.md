@@ -19,9 +19,9 @@
 It approves without a human click. It skips when the review is stale, when Copilot hid findings from the
 inline comments, when a check fails, or when the commit changed.
 
-It approves on Copilot's verdict, or, for promotion and release PRs, when its gates find no commit or
-file that wasn't already reviewed or owned by release-please. Neither is a human reviewer. It never
-merges. For where to keep human review, see [Responsible use](docs/responsible-use.md).
+It approves on Copilot's verdict, which is not a human review. Promotion and release PRs get no
+Copilot review: [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) approves those,
+and this action's own promotion and release paths are deprecated and go in v2. It never merges. For where to keep human review, see [Responsible use](docs/responsible-use.md).
 
 It trusts green checks without knowing what they ran. A check from a `pull_request` workflow, or from
 a `push` workflow running on the PR's branch, runs the PR's own copy of that workflow, so the PR it
@@ -50,7 +50,7 @@ Which token does what, and the permissions the caller needs: [Tokens](docs/usage
 **1. Copy the workflow template**
 
 ```bash
-curl -o .github/workflows/pr-auto-approve.yml \
+curl -o .github/workflows/auto-approve.yml \
   https://raw.githubusercontent.com/SteerSpec/strspc-pr-review/v1/templates/pr-auto-approve.yml
 ```
 

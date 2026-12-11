@@ -1,6 +1,6 @@
 name: PR Auto-Approve (Copilot)
 
-# Copy this file to .github/workflows/pr-auto-approve.yml in your repository.
+# Copy this file to .github/workflows/auto-approve.yml in your repository.
 # Then set the required variables/secrets (see comments below).
 #
 # CONFIGURATION LIVES IN ACTIONS VARIABLES, not in this file. Every setting
@@ -237,7 +237,7 @@ jobs:
 
           # Everything below is read from Actions variables (org-level, overridable
           # per repo — see the top of this file). Leave a variable unset to get the
-          # action's default. See the README's Inputs table for each value's format.
+          # action's default. See docs/inputs.md in SteerSpec/strspc-pr-review for each value's format.
 
           # Base branch(es) PRs must target, comma-separated (default: main).
           # Also drives the job if: above.

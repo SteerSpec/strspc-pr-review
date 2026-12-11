@@ -88,6 +88,7 @@ repository variable of the same name.
 | `STRSPC_PR_AUTO_APPROVE_REQUEST_COPILOT_REVIEW` | `request-copilot-review` |
 | `STRSPC_PR_AUTO_APPROVE_WAIT_FOR_COPILOT_SECONDS` | `wait-for-copilot-seconds` |
 | `STRSPC_PR_AUTO_APPROVE_COPILOT_ERROR_RETRIES` | `copilot-error-retries` |
+| `STRSPC_PR_AUTO_APPROVE_COMMENT_ON_SKIP` | `comment-on-skip` |
 | `STRSPC_PR_AUTO_APPROVE_SLACK_CHANNEL` | `slack-channel` |
 
 Precedence, highest first: a literal in the caller's `with:`, the repository variable, the
@@ -171,7 +172,7 @@ gh api -X POST repos/<owner>/<repo>/actions/policies \
 {
   "name": "allow-pull-request-target",
   "enforcement": "active",
-  "conditions": {"workflow_path": {"include": [".github/workflows/pr-auto-approve.yml"], "exclude": []}},
+  "conditions": {"workflow_path": {"include": [".github/workflows/auto-approve.yml"], "exclude": []}},
   "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events":
     ["pull_request_target", "pull_request_review", "check_run", "workflow_run", "schedule", "workflow_dispatch"]}}]
 }

@@ -107,9 +107,10 @@ Copilot's review is clean or after N review rounds (default 3). Everything is AP
 never checks out PR code.
 
 - `action.yml` — the composite entry point: inputs, outputs, and the steps that gather PR state.
-- `scripts/pr-auto-approve/decide.js` — all approval rules. CI passed, Copilot reviewed the current
+- `scripts/pr-auto-approve/decide.js` — the approval rules. CI passed, Copilot reviewed the current
   head, zero inline comments and no suppressed-comments block, or the rounds threshold reached;
-  `CHANGES_REQUESTED` always blocks. Every run emits a one-line `reason`.
+  `CHANGES_REQUESTED` always blocks. Every run emits a one-line `reason`. The deprecated promotion
+  and release paths live in `promotion.js` and `release.js` beside it.
 - `templates/pr-auto-approve.yml` — the caller workflow repos copy. Its `if:` pre-filters the base-branch,
   draft and fork gates that `decide.js` also enforces, so changes to the trigger set must be mirrored
   there and in callers.

@@ -25,7 +25,7 @@ Not approving? Every run logs a `reason`, also available as the `reason` output.
 
 | `reason` | Cause and fix |
 | -------- | ------------- |
-| `head '…' matches exclude-heads '…'`<br>`base '…' matches exclude-bases '…'` | Expected: [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) handles this PR and posts its own check. If it shouldn't be excluded, narrow `exclude-heads` or `exclude-bases` |
+| `excluded: head '…' matches exclude-heads '…'`<br>`excluded: base '…' matches exclude-bases '…'` | Expected: [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) handles this PR and posts its own check. If it shouldn't be excluded, narrow `exclude-heads` or `exclude-bases` |
 
 A run that still sets `promotion-branches`, `release-branches` or `release-author` logs a warning that
 they are deprecated and go in v2. Move those PRs to strspc-pr-approval and set `exclude-heads` to

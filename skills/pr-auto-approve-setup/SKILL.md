@@ -61,8 +61,8 @@ The template reads each input from an Actions variable named `STRSPC_PR_AUTO_APP
 (`..._BOT_LOGIN`, `..._BASE_BRANCH`, `..._ROUNDS_THRESHOLD`, `..._ROUNDS_BY_TYPE`,
 `..._COPILOT_OPTIONAL_PATHS`, `..._PROTECTED_PATHS`, `..._PROTECTED_PATHS_MODE`, `..._PROTECTED_PATHS_ALLOWED`, `..._PROTECTED_PATHS_WORKFLOWS`,
 `..._COPILOT_CLEAN_ON`, `..._EXCLUDE_HEADS`, `..._EXCLUDE_BASES`, `..._ALLOW_NO_CHECKS`, `..._COMPANION_WORKFLOW`, `..._REQUEST_COPILOT_REVIEW`,
-`..._WAIT_FOR_COPILOT_SECONDS`, `..._COPILOT_ERROR_RETRIES`, `..._COMMENT_ON_SKIP`, `..._SLACK_CHANNEL`; the deprecated
-`..._PROMOTION_BRANCHES`, `..._RELEASE_BRANCHES` and `..._RELEASE_AUTHOR` still work until v2). Set the org-wide policy once, then override
+`..._WAIT_FOR_COPILOT_SECONDS`, `..._COPILOT_ERROR_RETRIES`, `..._COMMENT_ON_SKIP`, `..._SLACK_CHANNEL`). The deprecated
+`..._PROMOTION_BRANCHES`, `..._RELEASE_BRANCHES` and `..._RELEASE_AUTHOR` still work until v2. Set the org-wide policy once, then override
 it only in a repo that differs. The `..._PROTECTED_PATHS*` variables do nothing until the repo's
 caller has the template's `protected-paths` `with:` lines, and nothing reports that, so sync the caller
 first:

@@ -228,7 +228,8 @@ approval rests on Copilot alone, with no CI evidence behind it.
 
 Setting it to `1` makes *every* Copilot review satisfy the threshold immediately, which disables the
 clean-review, suppressed-comment and freshness rules entirely. The action degrades to "approve as
-soon as Copilot reviewed at all, on whatever commit".
+soon as Copilot reviewed at all, on whatever commit". Only a review of the current head that lists a
+high or critical finding still stops it.
 
 ### Different rounds per commit type
 

@@ -80,8 +80,9 @@ rounds rule approve.
 > [!WARNING]
 > `rounds-threshold` tunes that escape hatch, so setting it to `1` makes *every* Copilot review
 > satisfy it at once. The clean, suppressed-comment and freshness rules are then never evaluated, and
-> the action degrades to "approve as soon as Copilot has reviewed at all, on whatever commit". Keep
-> it at 2 or higher unless that is what you want.
+> the action degrades to "approve as soon as Copilot has reviewed at all, on whatever commit", unless
+> that review is of the current head and lists a high or critical finding. Keep it at 2 or higher
+> unless that is what you want.
 
 #### Passing Needs a closer look
 

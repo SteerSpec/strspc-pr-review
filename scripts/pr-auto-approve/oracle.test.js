@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { overviewBlocker, countSuppressedComments } = require('./decide');
+const { overviewBlocker, countSuppressedComments, countHighFindings } = require('./decide');
 
 const E2E = path.join(__dirname, '..', '..', 'e2e', 'pr-auto-approve');
 
@@ -70,6 +70,36 @@ test('the oracle reads every body as decide.js does', () => {
       }
     });
   }
+});
+
+const SEV = (s) => `<img src="x.png" alt="${s} severity" width="62">`;
+// Bodies for the rounds rule's high-finding stop (APPROVE-042).
+const SEVERITY_EXTRA = [
+  ['high open', OVERVIEW('🟡 Changes recommended', `<details open>\n<summary><strong>2 open issues</strong></summary>\n\n- ${SEV('High')} a\n- ${SEV('Low')} b\n</details>`)],
+  ['critical missed, nested', `${OVERVIEW('🟢 Approval recommended', '**No open issues** 🎉')}\n\n<details>\n<summary><strong>1 previously missed issue</strong></summary>\n\n<details>\n<summary>${SEV('Critical')} c</summary>\n\nd\n</details>\n</details>`],
+  ['high resolved only', `${OVERVIEW('🟢 Approval recommended', '**No open issues** 🎉')}\n\n<details>\n<summary><strong>2 resolved since last review</strong></summary>\n\n- ${SEV('High')} e\n- ${SEV('Critical')} f\n</details>`],
+  ['high fenced', OVERVIEW('🟡 Changes recommended', `<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- ${SEV('Medium')} g\n\n\`\`\`\n${SEV('High')}\n\`\`\`\n</details>`)],
+];
+
+test('the oracle counts high and critical findings as decide.js does', () => {
+  const bodies = [...KNOWN, ...EXTRA, ...SEVERITY_EXTRA];
+  const got = jq('[.[] | high_findings]', bodies.map(([, b]) => b));
+  bodies.forEach(([name, body], i) => {
+    assert.equal(got[i], countHighFindings(body), name);
+  });
+  assert.equal(countHighFindings(KNOWN.find(([n]) => n.includes('rounds-high-findings'))[1]), 2);
+});
+
+test('the oracle stops the rounds rule at high findings on the head only', () => {
+  const body = KNOWN.find(([n]) => n.includes('rounds-high-findings'))[1];
+  const cp = 'copilot-pull-request-reviewer[bot]';
+  const review = (id, commit, b = '') => ({ id, user: { login: cp }, state: 'COMMENTED', submitted_at: `2026-11-22T0${id}:00:00Z`, commit_id: commit, body: b, comments: 0 });
+  const input = (latestCommit) => ({
+    head: 'h1', failed_check: false, threshold: 3, clean_on: 'verdict', logins: [cp],
+    reviews: [review(1, 'h0'), review(2, 'h0'), review(3, latestCommit, body)],
+  });
+  assert.deepEqual(jq('expect', input('h1')), { decision: 'skip', reason: '^rounds threshold reached, but the latest Copilot review of ' });
+  assert.deepEqual(jq('expect', input('h0')), { decision: 'approved', reason: '^3-rounds' });
 });
 
 test('the probe passes every body Copilot is known to post', () => {

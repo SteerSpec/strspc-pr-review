@@ -70,8 +70,12 @@ GitHub has changed the suppressed block's wording at least once (`Comments suppr
 confidence (N)` became `Suppressed comments (N)`), and the action matches both. Treat the markup as
 unstable rather than as a contract.
 
-The rounds threshold ignores all of these. It's an unconditional escape hatch, so neither a
-suppressed block that never clears nor a missing re-review can wedge a PR forever.
+The rounds threshold ignores all of these, so neither a suppressed block that never clears nor a
+missing re-review can wedge a PR forever. It stops at one thing: when Copilot's latest review is of
+the current head and lists a high or critical finding, open or previously missed, the action skips.
+Waiting can't clear that, since no re-review is missing: fix the finding and push, or have a human
+approve. A review of an older commit, or one listing only medium and low findings, still lets the
+rounds rule approve.
 
 > [!WARNING]
 > `rounds-threshold` tunes that escape hatch, so setting it to `1` makes *every* Copilot review

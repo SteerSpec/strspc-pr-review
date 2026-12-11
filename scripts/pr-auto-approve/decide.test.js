@@ -2125,26 +2125,107 @@ test('skip: a collapsed section with no summary is an unknown section', async ()
 });
 
 // Same escape hatch as the suppressed block above.
-test('3-rounds rule still approves despite an open issue in an overview review', async () => {
+// A Copilot review that lists high or critical findings, trimmed from the real
+// review of SteerSpec/strspc-manager#373 (2026-11-22) that the rounds threshold
+// approved over (#211): one open High issue, one previously missed High issue in
+// a nested block, and two High issues resolved since the last review.
+const pic = (sev) => `<picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/${sev.toLowerCase()}-v2-dark.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/${sev.toLowerCase()}-v2-light.png" alt="${sev} severity" width="62" height="18" align="texttop"></picture>`;
+function severityBody({ open = ['High'], missed = ['High'], resolved = ['High', 'High'], verdict = '🟡 Changes recommended' } = {}) {
+  const parts = ['<!-- ccr-overview-v2 -->', '', `### ${verdict}`, '', 'Gaps can misclassify malformed sub-realms.', ''];
+  if (open.length) {
+    parts.push('<details open>', `<summary><strong>${open.length} open issue${open.length > 1 ? 's' : ''}</strong></summary>`, '');
+    open.forEach((sev, k) => parts.push(`- ${pic(sev)} [Open finding ${k}](https://example.test/o${k}) · New`));
+    parts.push('</details>', '');
+  } else {
+    parts.push('**No open issues** 🎉', '');
+  }
+  if (missed.length) {
+    parts.push('<details>', `<summary><strong>${missed.length} previously missed issue${missed.length > 1 ? 's' : ''}</strong></summary>`, '',
+      'In code that hasn\'t changed since last review', '');
+    missed.forEach((sev, k) => parts.push('<details>', `<summary>${pic(sev)} Missed finding ${k}</summary>`, '',
+      '`src/internal/realmkind/realmkind.go:88`', '', 'Validate the child ID before propagating the kind.', '</details>'));
+    parts.push('</details>', '');
+  }
+  if (resolved.length) {
+    parts.push('<details>', `<summary><strong>${resolved.length} resolved since last review</strong></summary>`, '');
+    resolved.forEach((sev, k) => parts.push(`- ${pic(sev)} [Resolved finding ${k}](https://example.test/r${k})`));
+    parts.push('</details>', '');
+  }
+  parts.push('<sub>Review effort: Lite</sub>');
+  return parts.join('\n');
+}
+
+async function decideRounds(latestBody, { latestCommit = 'deadbeef' } = {}) {
   const core = makeCore();
   const cp = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
   const { github, calls } = makeFakeGithub({
     reviews: [
       { id: 1, state: 'COMMENTED', submitted_at: '2026-04-15T08:00:00Z', user: cp },
       { id: 2, state: 'COMMENTED', submitted_at: '2026-04-15T09:00:00Z', user: cp },
-      {
-        id: 3,
-        state: 'COMMENTED',
-        submitted_at: '2026-04-15T10:00:00Z',
-        user: cp,
-        body: overviewBody({ verdict: '🟡 Changes recommended', issues: OPEN_ISSUES }),
-      },
+      { id: 3, state: 'COMMENTED', submitted_at: '2026-04-15T10:00:00Z', commit_id: latestCommit, user: cp, body: latestBody },
     ],
   });
   const result = await decide({ github, context: makeContext(), core });
+  return { result, calls };
+}
+
+test('3-rounds rule still approves despite a low-severity open issue in an overview review', async () => {
+  const { result, calls } = await decideRounds(severityBody({ open: ['Low'], missed: [], resolved: [] }));
   assert.equal(result.decision, 'approved', `got skip: ${result.reason}`);
   assert.match(result.reason, /3-rounds \(3 Copilot reviews\)/);
   assert.equal(calls.createReview.length, 1);
+});
+
+test('3-rounds rule still approves over medium findings and a suppressed low note (APPROVE-005)', async () => {
+  const { result } = await decideRounds(severityBody({ open: ['Medium'], missed: ['Low'], resolved: [] }));
+  assert.equal(result.decision, 'approved', `got skip: ${result.reason}`);
+});
+
+test('3-rounds rule refuses when the current head\'s review lists high findings (APPROVE-042, #211)', async () => {
+  const { result, calls } = await decideRounds(severityBody());
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason,
+    'rounds threshold reached, but the latest Copilot review of deadbeef lists 2 high or critical finding(s)');
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('3-rounds rule refuses on a previously missed high finding alone (APPROVE-042)', async () => {
+  const { result } = await decideRounds(severityBody({ open: [], missed: ['High'], resolved: [] }));
+  assert.equal(result.decision, 'skip');
+  assert.match(result.reason, /lists 1 high or critical finding\(s\)$/);
+});
+
+test('3-rounds rule refuses on a critical open finding (APPROVE-042)', async () => {
+  const { result } = await decideRounds(severityBody({ open: ['Critical', 'Low'], missed: [], resolved: [] }));
+  assert.equal(result.decision, 'skip');
+  assert.match(result.reason, /lists 1 high or critical finding\(s\)$/);
+});
+
+test('3-rounds rule ignores high findings that are only resolved since the last review', async () => {
+  const { result } = await decideRounds(severityBody({ open: [], missed: [], resolved: ['High', 'Critical'] }));
+  assert.equal(result.decision, 'approved', `got skip: ${result.reason}`);
+});
+
+test('3-rounds rule still approves over high findings in a review of an older commit (escape hatch, APPROVE-005)', async () => {
+  const { result } = await decideRounds(severityBody(), { latestCommit: 'cafebabe' });
+  assert.equal(result.decision, 'approved', `got skip: ${result.reason}`);
+  assert.match(result.reason, /3-rounds/);
+});
+
+test('3-rounds rule ignores a severity label quoted inside a fenced block', async () => {
+  const body = severityBody({ open: ['Low'], missed: [], resolved: [] })
+    .replace('[Open finding 0]', '[Open finding 0]\n\n```html\n<img alt="High severity">\n```\n');
+  const { result } = await decideRounds(body);
+  assert.equal(result.decision, 'approved', `got skip: ${result.reason}`);
+});
+
+test('countHighFindings counts open and previously missed, not resolved', () => {
+  const { countHighFindings } = require('./decide');
+  assert.equal(countHighFindings(severityBody()), 2);
+  assert.equal(countHighFindings(severityBody({ open: ['High', 'Critical'], missed: [], resolved: [] })), 2);
+  assert.equal(countHighFindings(severityBody({ open: [], missed: [], resolved: ['High'] })), 0);
+  assert.equal(countHighFindings(''), 0);
+  assert.equal(countHighFindings(null), 0);
 });
 
 test('top-level try/catch: checks.listForRef throws → clean skip', async () => {

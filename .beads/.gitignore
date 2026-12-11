@@ -37,6 +37,10 @@ redirect
 # Sync state (local-only, per-machine)
 # These files are machine-specific and should not be shared across clones
 .sync.lock
+
+# Workspace operation gate (internal/workspacegate): physical-root gate
+# files live beside the guarded root inside .beads (e.g. dolt.gate.lock)
+*.gate.lock*
 export-state/
 export-state.json
 last_pull
@@ -53,6 +57,7 @@ dolt-server.log
 dolt-server.lock
 dolt-server.port
 dolt-server.activity
+dolt-server-config.yaml
 
 # Debug-mode pprof artifacts (written when dolt.debug: true in config.yaml)
 dolt-pprof/
@@ -65,6 +70,10 @@ backup/
 
 # Per-project environment file (Dolt connection config, GH#2520)
 .env
+
+# HTTP backend connection state (machine-local)
+http_target.json
+http_local_metadata.json
 
 # Legacy files (from pre-Dolt versions)
 *.db

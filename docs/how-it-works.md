@@ -18,8 +18,8 @@ This action fills that slot with something that looked at the diff. It earns its
 | **Solo-maintained repos** | A ruleset requires a review nobody is available to give |
 | **Internal repos** | The review requirement is org policy rather than a second pair of eyes |
 
-It doesn't belong on anything that matters. It approves on *Copilot's* verdict, or on the promotion and
-release gates below, and neither is a human reviewer. See [Responsible use](responsible-use.md) for
+It doesn't belong on anything that matters. It approves on *Copilot's* verdict, or on the deprecated
+promotion and release gates below, and neither is a human reviewer. See [Responsible use](responsible-use.md) for
 where to keep human review.
 
 ## How it works
@@ -107,6 +107,9 @@ review (its bot's or Copilot's), and posts no status comment on it. A run that s
 
 ### Promotion PRs
 
+> Deprecated, removed in v2: use strspc-pr-approval, see
+> [Handing PRs to strspc-pr-approval](#handing-prs-to-strspc-pr-approval).
+
 Copilot only reviews PRs into the default branch, so with a `develop` default it never reviews
 `develop` to `main`, and a required approval on `main` can't be met without a bypass. Set
 [`promotion-branches`](inputs.md#approval-rules) to a pair such as `develop:main`, with `main` also in
@@ -138,6 +141,9 @@ withdraws a stamped bot approval of the older head, even in a repo that doesn't 
 approvals, and the new head has to pass again.
 
 ### Release PRs
+
+> Deprecated, removed in v2: use strspc-pr-approval, see
+> [Handing PRs to strspc-pr-approval](#handing-prs-to-strspc-pr-approval).
 
 release-please PRs hit the same gap as promotions, and merging one at the wrong moment also loses
 changelog entries: release-please stops at the last release commit, so anything still on `develop`

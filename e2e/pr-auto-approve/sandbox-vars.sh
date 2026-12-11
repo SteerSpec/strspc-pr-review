@@ -39,6 +39,7 @@ REVIEWER_LOGIN="${REVIEWER_LOGIN:-pleberre}"
 STATE_DIR="${STATE_DIR:-$HOME/.cache/strspc-e2e/$ORG-$REPO_NAME}"
 
 WORKFLOW=.github/workflows/auto-approve.yml
+LEGACY_WORKFLOW=.github/workflows/pr-auto-approve.yml
 CI=.github/workflows/ci.yml
 P=STRSPC_PR_AUTO_APPROVE_
 ORG_VARS="BOT_LOGIN BASE_BRANCH ROUNDS_BY_TYPE WAIT_FOR_COPILOT_SECONDS"
@@ -85,6 +86,13 @@ preflight() {
 
 backup() {
   [[ ! -e "$STATE_DIR" ]] || die "backup already exists at $STATE_DIR (run 'down' first, or remove it)"
+  # sandbox.sh sync moves the caller to $WORKFLOW and removes the old name; this
+  # script edits and restores only $WORKFLOW, so it needs that done first.
+  raw "$REPO" "$WORKFLOW" >/dev/null 2>&1 \
+    || die "$WORKFLOW is not on $REPO main: run 'sandbox.sh sync <sha>' first"
+  if raw "$REPO" "$LEGACY_WORKFLOW" >/dev/null 2>&1; then
+    die "$LEGACY_WORKFLOW is still on $REPO main: run 'sandbox.sh sync <sha>' first"
+  fi
   mkdir -p "$STATE_DIR"
   log "backing up to $STATE_DIR"
   raw "$REPO" "$WORKFLOW" >"$STATE_DIR/workflow.yml"

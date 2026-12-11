@@ -245,10 +245,15 @@ put() { # path, content
   log "updated $1"
 }
 
-drop() { # path
-  raw "$REPO" "$1" main >/dev/null 2>&1 || return 0
-  delete_file main "$1" "chore(e2e): remove $1"
-  log "removed $1"
+drop() { # path: removes it from main. Only a 404 means it is already gone; any
+  # other failure stops sync, which would otherwise leave both callers running.
+  local out
+  if out=$(gh api "repos/$REPO/contents/$1?ref=main" --jq .sha 2>&1); then
+    delete_file main "$1" "chore(e2e): remove $1"
+    log "removed $1"
+  elif [[ "$out" != *"HTTP 404"* ]]; then
+    fail "cannot tell whether $1 is on main: $out"
+  fi
 }
 
 # A profile unsets a variable by deleting the repo's copy, which would expose an

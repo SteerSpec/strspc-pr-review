@@ -163,8 +163,12 @@ next sync.
   downward only. Release and tag upstream before bumping a downstream `go.mod`
   or core pin.
 - **Pull requests only.** Org rulesets reject direct pushes to the default
-  branch and require verified commit signatures; Copilot review and
-  pr-auto-approve gate the merge. Agents open PRs and never merge them.
+  branch and require verified commit signatures. Copilot review and
+  pr-auto-approve gate Copilot-reviewed PRs; strspc-pr-approval gates
+  promotions, releases and bot PRs. Agents open PRs and never merge them.
+  The one exception is not an agent: where a repo's `.strspc/pr-approval.yml`
+  turns on `merge` for a policy, strspc-pr-approval merges the PRs that
+  policy approves.
 - **Conventional commits** (`type(scope): subject`). Where a repo uses
   release-please, it derives versions and changelogs from them; other repos
   follow the release process in their own README or AGENTS.md.

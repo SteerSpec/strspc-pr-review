@@ -41,6 +41,7 @@ silently hides the exact runs that do the approving. Query the workflow instead.
 | `failing check: <name> (<conclusion>)` | That check didn't pass. Approval requires all green, and an earlier bot approval of the PR is withdrawn. If `<name>` is `copilot-pull-request-reviewer`, see [§2a](#2a-copilots-check-is-red-but-its-review-is-clean) — the review can be clean and the check still red |
 | `latest Copilot review requested changes` | `CHANGES_REQUESTED` always blocks, regardless of round count |
 | `latest Copilot review has N comments` | Inline comments present and round count below `rounds-threshold` |
+| `rounds threshold reached, but the latest Copilot review of <sha> lists N high or critical finding(s)` | The rounds rule stops at high or critical findings in a review of the current head (APPROVE-042). Fix and push, or a human approves |
 | `latest Copilot review has N suppressed comment(s)` | Copilot's summary looked clean but it hid findings in a collapsed block in the review **body**. Open the review and expand it |
 | `latest Copilot review has verdict '…'` / `lists N open issue(s)` / `lists a previously missed issue` / `has section '…'` / `does not state no open issues` | The overview in the review **body** doesn't show the PR as clean, even with no new inline comments. Read the body. `Needs a closer look` skips unless `copilot-clean-on` is `no-open-issues`, and its sentence can name a finding even with `No open issues`. A verdict or section you don't recognise may mean Copilot changed its wording |
 | `latest Copilot review is for an older commit (…)` | You pushed after Copilot reviewed. Wait for re-review — no action needed |
@@ -50,11 +51,12 @@ silently hides the exact runs that do the approving. Query the workflow instead.
 | `PR already approved (reviewDecision=APPROVED)` / `bot already approved head <sha>` | Idempotent no-op. Already done |
 | `check_run:` / `workflow_run:` prefixed skips | The event carried no usable PR — draft, fork, wrong base, or a non-PR run |
 | `PR base ref '<ref>' not in [...]` | The PR targets a branch outside `base-branch`. See [§2c](#2c-which-variable-value-won) |
-| `promotion title …` | A PR matching `promotion-branches` needs a plain `chore:` title. Retitle it |
+| `promotion title …` | A PR matching `promotion-branches` (deprecated, see the `main` row below) needs a plain `chore:` title. Retitle it |
 | `head … is not the tip of …` | The head branch moved. The `synchronize` run re-evaluates it — no action needed |
 | `commit … has no merged PR into …` / `commit … came from #N, which has no standing approval` | Provenance failed: that code reached the head branch without an approval, possibly through a bypass. A human reviews it and approves the promotion |
 | `promotion has 250 commits or more…` | The commit list may be partial. A human approves this one |
-| `no Copilot review yet` on a PR into `main` | On a repo with a `develop` default branch, Copilot doesn't review PRs into `main`. Set `STRSPC_PR_AUTO_APPROVE_PROMOTION_BRANCHES` to `develop:main`, and for release PRs `STRSPC_PR_AUTO_APPROVE_RELEASE_BRANCHES` to `develop:main` with `STRSPC_PR_AUTO_APPROVE_RELEASE_AUTHOR` |
+| `no Copilot review yet` on a PR into `main` | On a repo with a `develop` default branch, Copilot doesn't review PRs into `main`. Let [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) approve promotions and releases, and set `STRSPC_PR_AUTO_APPROVE_EXCLUDE_HEADS` to the heads it handles. The `..._PROMOTION_BRANCHES`, `..._RELEASE_BRANCHES` and `..._RELEASE_AUTHOR` variables still work but are deprecated and go in v2 |
+| `excluded: head '…' matches exclude-heads '…'` / `excluded: base '…' matches exclude-bases '…'` | Expected: this PR is left to strspc-pr-approval, which posts its own check. If it shouldn't be excluded, narrow `STRSPC_PR_AUTO_APPROVE_EXCLUDE_HEADS` or `..._EXCLUDE_BASES` |
 | `release-author is not set…` / `release PR author … is not release-author` / `commit … is not by release-author` | The release path needs its author pinned. Check the value, including `[bot]`. A real mismatch means a person wrote this, so a human reviews it |
 | `release PR changes …, which release-please does not own` | Not a generated file. If it's a version file, add it to `version-file` or `extra-files` in `release-please-config.json`. Otherwise a human reviews it |
 | `cannot read release-please-config.json at …` / `… is not valid JSON` / `… has no packages` | The file must exist on the base branch |

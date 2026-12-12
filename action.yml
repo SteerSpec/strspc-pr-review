@@ -1,4 +1,4 @@
-name: 'PR Auto-Approve (Copilot)'
+name: 'SteerSpec PR Review'
 description: >-
   Automatically approves pull requests when GitHub Copilot's review is clean
   or after a configurable number of review rounds.
@@ -61,7 +61,8 @@ inputs:
     default: '3'
     description: >-
       Number of Copilot review rounds after which the PR is approved regardless
-      of inline comments (default: 3).
+      of inline comments (default: 3), unless Copilot's latest review of the
+      current head lists a high or critical finding.
   rounds-by-type:
     required: false
     default: ''

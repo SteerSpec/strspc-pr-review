@@ -107,9 +107,10 @@ Copilot's review is clean or after N review rounds (default 3). Everything is AP
 never checks out PR code.
 
 - `action.yml` — the composite entry point: inputs, outputs, and the steps that gather PR state.
-- `scripts/pr-auto-approve/decide.js` — all approval rules. CI passed, Copilot reviewed the current
+- `scripts/pr-auto-approve/decide.js` — the approval rules. CI passed, Copilot reviewed the current
   head, zero inline comments and no suppressed-comments block, or the rounds threshold reached;
-  `CHANGES_REQUESTED` always blocks. Every run emits a one-line `reason`.
+  `CHANGES_REQUESTED` always blocks. Every run emits a one-line `reason`. The deprecated promotion
+  and release paths live in `promotion.js` and `release.js` beside it.
 - `templates/pr-auto-approve.yml` — the caller workflow repos copy. Its `if:` pre-filters the base-branch,
   draft and fork gates that `decide.js` also enforces, so changes to the trigger set must be mirrored
   there and in callers.
@@ -162,8 +163,13 @@ next sync.
   downward only. Release and tag upstream before bumping a downstream `go.mod`
   or core pin.
 - **Pull requests only.** Org rulesets reject direct pushes to the default
-  branch and require verified commit signatures; Copilot review and
-  pr-auto-approve gate the merge. Agents open PRs and never merge them.
+  branch and require verified commit signatures. Copilot review and
+  pr-auto-approve gate Copilot-reviewed PRs; strspc-pr-approval gates
+  promotions, releases and bot PRs. Agents open PRs and never merge them.
+  The one exception is not an agent: strspc-pr-approval merges the PRs a
+  policy approves when that policy turns on `merge` in
+  `.strspc/pr-approval.yml` and the `STRSPC_PR_APPROVAL_MERGE` Actions
+  variable is `true`, which gives the workflow its merge token.
 - **Conventional commits** (`type(scope): subject`). Where a repo uses
   release-please, it derives versions and changelogs from them; other repos
   follow the release process in their own README or AGENTS.md.

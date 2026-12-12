@@ -157,6 +157,19 @@
       ]
     },
     {
+      "name": "rounds-high-findings",
+      "group": "core",
+      "profile": "base",
+      "decision": "skip",
+      "reason": "^rounds threshold reached, but the latest Copilot review of [0-9a-f]{8} lists 2 high or critical finding",
+      "inputs": [
+        "rounds-threshold"
+      ],
+      "rules": [
+        "APPROVE-042"
+      ]
+    },
+    {
       "name": "changes-requested",
       "group": "core",
       "profile": "base",

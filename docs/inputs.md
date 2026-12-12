@@ -16,7 +16,7 @@ Every input of the action, its default, and its outputs. Back to the [README](..
 | Input | Default | Description |
 | ----- | ------- | ----------- |
 | `base-branch` | `main` | Base branch(es) PRs must target: one branch or a comma-separated set such as `develop,main` |
-| `rounds-threshold` | `3` | Copilot review rounds before approving regardless of inline comments |
+| `rounds-threshold` | `3` | Copilot review rounds before approving regardless of inline comments, unless Copilot's latest review of the current head lists a high or critical finding |
 | `rounds-by-type` | `''` | Rounds per Conventional Commit type, read from the PR title, such as `docs:1,chore:0,fix:3,default:3`. `0` means Copilot isn't required for that type (approve on green CI). A type below the default applies only when every changed file matches `copilot-optional-paths`. Empty uses `rounds-threshold` for all PRs. See [Per-type rounds](per-type-rounds.md) |
 | `copilot-optional-paths` | `**/*.md,docs/**/*.md` | Globs. A type mapped below the default (`0` included) applies only when every changed file matches, otherwise the PR uses the default (`default` entry, else `rounds-threshold`). Stops a code change from borrowing a relaxed title |
 | `protected-paths` | `''` | Comma-separated globs, such as `scripts/**,package.json,rules/**,.strspc/**`: the files your checks run or read and the policy they enforce (a PR can otherwise rewrite the checks it is gated on). A PR changing a matching file is handled by `protected-paths-mode` before every other rule. Added to the built-in `.github/workflows/**` and `.github/actions/**`. See [Protected paths](protected-paths.md) |

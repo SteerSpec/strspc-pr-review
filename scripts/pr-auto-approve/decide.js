@@ -253,6 +253,39 @@ function overviewBlocker(body, cleanOn = 'verdict') {
   return '';
 }
 
+// High and critical findings a Copilot overview still lists: the items under
+// its top-level "N open issues" and "N previously missed issues" blocks whose
+// severity icon reads High or Critical. "resolved since last review" and any
+// other block are not counted, nor is anything in a code fence. Copilot labels
+// each item with an <img alt="<Severity> severity"> (SteerSpec/strspc-manager#373),
+// and a previously missed item nests its own <details> inside the block.
+// Used only to hold back the rounds threshold (APPROVE-042), so a wording it has
+// not seen reads as 0 and leaves the escape hatch as it was.
+const DETAILS_TAG_RE = /<details\b[^>]*>|<\/details\s*>/gi;
+const COUNTED_BLOCK_RE = /^\d+\s+(?:open issues?|previously missed issues?)$/i;
+const HIGH_SEVERITY_RE = /\balt\s*=\s*["']\s*(?:High|Critical)\s+severity\s*["']/gi;
+function countHighFindings(body) {
+  const text = String(body || '').replace(FENCED_CODE_RE, '');
+  let count = 0;
+  let depth = 0;
+  let start = -1;
+  for (const m of text.matchAll(DETAILS_TAG_RE)) {
+    if (m[0][1] !== '/') {
+      if (depth === 0) start = m.index;
+      depth += 1;
+    } else if (depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        const block = text.slice(start, m.index);
+        const summary = /<summary\b[^>]*>([\s\S]*?)<\/summary>/i.exec(block);
+        const label = summary ? summary[1].replace(/<[^>]*>/g, '').trim() : '';
+        if (COUNTED_BLOCK_RE.test(label)) count += (block.match(HIGH_SEVERITY_RE) || []).length;
+      }
+    }
+  }
+  return count;
+}
+
 // Copilot posts a COMMENTED review with zero inline comments when it reviewed
 // nothing. Three wordings seen in production:
 //   - its run failed (SteerSpec/strspc-rules#83): "Copilot encountered an error
@@ -2111,6 +2144,19 @@ async function decideInner({
   } else if (copilotOptional) {
     reason = `copilot-optional (type ${commitType || 'none'}, rounds-by-type 0)`;
   } else if (countRounds(copilotReviews) >= threshold) {
+    // The escape hatch (APPROVE-005) stops at high and critical findings in a
+    // review of this very head (APPROVE-042, #211): no re-review is missing, so
+    // waiting cannot clear them; someone has to fix them or decide to merge. A
+    // review of an older commit, or one listing only lower severities, still
+    // passes, so a review that never clears cannot wedge the PR.
+    const high = latest.commit_id === headSha ? countHighFindings(latest.body) : 0;
+    if (high > 0) {
+      return setDecision(
+        'skip',
+        `rounds threshold reached, but the latest Copilot review of ${headSha.slice(0, 8)} lists ${high} high or critical finding(s)`,
+        COMMENT.BLOCKING,
+      );
+    }
     reason = `${threshold}-rounds (${countRounds(copilotReviews)} Copilot reviews)`;
   } else {
     // A COMMENTED review is NOT dismissed when a push invalidates approvals, so
@@ -2344,6 +2390,7 @@ module.exports.makeIsCopilot = makeIsCopilot;
 module.exports.parseTestLogins = parseTestLogins;
 module.exports.countSuppressedComments = countSuppressedComments;
 module.exports.overviewBlocker = overviewBlocker;
+module.exports.countHighFindings = countHighFindings;
 module.exports.getCopilotCleanOn = getCopilotCleanOn;
 module.exports.getBaseBranches = getBaseBranches;
 module.exports.getExcludeHeads = getExcludeHeads;

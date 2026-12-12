@@ -24,7 +24,7 @@
 #     refusal, GitHub's x-accepted-github-permissions header says what it wanted.
 #     Any answer but success fails the check, a 422 included.
 #   - with +actions, an Actions write probe: a workflow_dispatch of
-#     $TOKEN_CHECK_WORKFLOW (default pr-auto-approve.yml) on a ref that does not
+#     $TOKEN_CHECK_WORKFLOW (default auto-approve.yml) on a ref that does not
 #     exist. GitHub checks the permission first, so its "No ref found" 422
 #     means the token may start workflows and nothing ran; a 403 means it may
 #     not. Any other 422 fails: it says nothing about the permission.
@@ -37,7 +37,7 @@ USAGE="usage: token-check.sh <owner/repo> <ENV_NAME>[@login][+actions]..."
 REPO="${1:?$USAGE}"
 shift
 (($# > 0)) || { echo "$USAGE" >&2; exit 2; }
-WORKFLOW="${TOKEN_CHECK_WORKFLOW:-pr-auto-approve.yml}"
+WORKFLOW="${TOKEN_CHECK_WORKFLOW:-auto-approve.yml}"
 # A ref no branch or tag can have: git refuses '..' in a ref name.
 NO_REF="token-check..no-such-ref"
 API="${GITHUB_API_URL:-https://api.github.com}"

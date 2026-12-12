@@ -1,0 +1,6 @@
+# Beads: run bd's prepare-commit-msg hook (bd hooks run prepare-commit-msg) through the shim bd manages in
+# .beads/hooks/, which does nothing when bd is not installed. husky owns
+# core.hooksPath, so git never calls .beads/hooks/ on its own.
+if [ -x .beads/hooks/prepare-commit-msg ]; then
+  exec .beads/hooks/prepare-commit-msg "$@"
+fi

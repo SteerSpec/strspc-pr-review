@@ -21,7 +21,7 @@
 #   E2E_TIMEOUT             — seconds to wait per scenario (default: 180)
 #   E2E_GRACE               — seconds to wait before asserting no approval (default: 15)
 #   E2E_APPROVE_CHECK_PATTERN — substring of the auto-approve check name to exclude from CI polling
-#   E2E_CALLER_WORKFLOW     — the sandbox's caller workflow file (default: pr-auto-approve.yml)
+#   E2E_CALLER_WORKFLOW     — the sandbox's caller workflow file (default: auto-approve.yml)
 #   E2E_BOT_TOKEN           — token for the approver login, which authors the PR
 #                             some scenarios need from a second identity
 #   E2E_GH_RETRIES, E2E_GH_RETRY_DELAY — retries of a gh call on a transient error (3, 10s)
@@ -45,7 +45,7 @@ BASE_BRANCH="${E2E_BASE_BRANCH:-main}"
 TIMEOUT="${E2E_TIMEOUT:-180}"
 POLL_INTERVAL="${E2E_POLL_INTERVAL:-10}"
 APPROVE_CHECK_PATTERN="${E2E_APPROVE_CHECK_PATTERN:-auto-approve}"
-CALLER_WORKFLOW="${E2E_CALLER_WORKFLOW:-pr-auto-approve.yml}"
+CALLER_WORKFLOW="${E2E_CALLER_WORKFLOW:-auto-approve.yml}"
 LOG_DIR="${E2E_LOG_DIR:-$(mktemp -d)}"
 
 # Body stamp of an approval that rests on rounds-by-type 0 (or the legacy marker).

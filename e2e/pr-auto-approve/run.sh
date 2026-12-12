@@ -259,6 +259,17 @@ scenario_three_rounds() {
   expect_outcome "$PR_NUM"
 }
 
+# The rounds threshold stops at high findings in a review of the head (APPROVE-042).
+# The third round is the real review body from SteerSpec/strspc-manager#373.
+scenario_rounds_high_findings() {
+  open_pr rounds-high "e2e: rounds threshold over high findings"
+  wait_for_ci "$PR_NUM"
+  post_review_with_comment "$PR_NUM" "round 1"
+  post_review_with_comment "$PR_NUM" "round 2"
+  post_review "$PR_NUM" COMMENT "$(fixture captured/2026-11-22-rounds-high-findings)"
+  expect_outcome "$PR_NUM"
+}
+
 scenario_changes_requested() {
   open_pr_as_bot changes "e2e: changes-requested"
   wait_for_ci "$PR_NUM"

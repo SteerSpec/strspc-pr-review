@@ -18,8 +18,8 @@ This action fills that slot with something that looked at the diff. It earns its
 | **Solo-maintained repos** | A ruleset requires a review nobody is available to give |
 | **Internal repos** | The review requirement is org policy rather than a second pair of eyes |
 
-It doesn't belong on anything that matters. It approves on *Copilot's* verdict, or on the promotion and
-release gates below, and neither is a human reviewer. See [Responsible use](responsible-use.md) for
+It doesn't belong on anything that matters. It approves on *Copilot's* verdict, or on the deprecated
+promotion and release gates below, and neither is a human reviewer. See [Responsible use](responsible-use.md) for
 where to keep human review.
 
 ## How it works
@@ -70,14 +70,19 @@ GitHub has changed the suppressed block's wording at least once (`Comments suppr
 confidence (N)` became `Suppressed comments (N)`), and the action matches both. Treat the markup as
 unstable rather than as a contract.
 
-The rounds threshold ignores all of these. It's an unconditional escape hatch, so neither a
-suppressed block that never clears nor a missing re-review can wedge a PR forever.
+The rounds threshold ignores all of these, so neither a suppressed block that never clears nor a
+missing re-review can wedge a PR forever. It stops at one thing: when Copilot's latest review is of
+the current head and lists a high or critical finding, open or previously missed, the action skips.
+Waiting can't clear that, since no re-review is missing: fix the finding and push, or have a human
+approve. A review of an older commit, or one listing only medium and low findings, still lets the
+rounds rule approve.
 
 > [!WARNING]
 > `rounds-threshold` tunes that escape hatch, so setting it to `1` makes *every* Copilot review
 > satisfy it at once. The clean, suppressed-comment and freshness rules are then never evaluated, and
-> the action degrades to "approve as soon as Copilot has reviewed at all, on whatever commit". Keep
-> it at 2 or higher unless that is what you want.
+> the action degrades to "approve as soon as Copilot has reviewed at all, on whatever commit", unless
+> that review is of the current head and lists a high or critical finding. Keep it at 2 or higher
+> unless that is what you want.
 
 #### Passing Needs a closer look
 
@@ -106,6 +111,9 @@ or write: this action neither approves it nor withdraws an approval it gave earl
 review (its bot's or Copilot's), and posts no status comment on it. A run that still sets a deprecated input logs a warning.
 
 ### Promotion PRs
+
+> Deprecated, removed in v2: use strspc-pr-approval, see
+> [Handing PRs to strspc-pr-approval](#handing-prs-to-strspc-pr-approval).
 
 Copilot only reviews PRs into the default branch, so with a `develop` default it never reviews
 `develop` to `main`, and a required approval on `main` can't be met without a bypass. Set
@@ -138,6 +146,9 @@ withdraws a stamped bot approval of the older head, even in a repo that doesn't 
 approvals, and the new head has to pass again.
 
 ### Release PRs
+
+> Deprecated, removed in v2: use strspc-pr-approval, see
+> [Handing PRs to strspc-pr-approval](#handing-prs-to-strspc-pr-approval).
 
 release-please PRs hit the same gap as promotions, and merging one at the wrong moment also loses
 changelog entries: release-please stops at the last release commit, so anything still on `develop`

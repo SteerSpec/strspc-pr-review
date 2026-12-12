@@ -18,7 +18,7 @@ body:
     attributes:
       label: Action version
       description: The exact ref you pin. `@v1` and a pinned `@vX.Y.Z` can behave differently.
-      placeholder: SteerSpec/strspc-pr-review@v1.7.0
+      placeholder: SteerSpec/strspc-pr-review@v1.14.0
     validations:
       required: true
 

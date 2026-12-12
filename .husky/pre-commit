@@ -1,0 +1,6 @@
+# Beads: run bd's pre-commit hook (bd hooks run pre-commit) through the shim bd manages in
+# .beads/hooks/, which does nothing when bd is not installed. husky owns
+# core.hooksPath, so git never calls .beads/hooks/ on its own.
+if [ -x .beads/hooks/pre-commit ]; then
+  exec .beads/hooks/pre-commit "$@"
+fi

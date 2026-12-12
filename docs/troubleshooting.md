@@ -15,13 +15,26 @@ Not approving? Every run logs a `reason`, also available as the `reason` output.
 | `latest Copilot review says it could not review any files` | Every changed file is excluded from Copilot review, so no review of this PR can come out clean, and it doesn't count as a round. Have a human approve it |
 | `latest Copilot review requested changes` | Copilot posted `CHANGES_REQUESTED`, which always blocks. Address the feedback and push |
 | `latest Copilot review has N comments` | Copilot left inline comments and the round count is below `rounds-threshold` (default 3). Resolve them, or let more rounds accrue |
+| `rounds threshold reached, but the latest Copilot review of <sha> lists N high or critical finding(s)` | Copilot's review of this very commit lists high or critical findings, open or previously missed, so the rounds rule doesn't approve. More rounds won't help. Fix them and push, or have a human approve if they're wrong |
 | `latest Copilot review has N suppressed comment(s)` | Copilot's summary looked clean but it hid findings in a collapsed suppressed-comments block in the review body. Open the review, expand the section, and act on it, or let more rounds accrue |
 | `latest Copilot review has verdict '…'`<br>`lists N open issue(s)`<br>`lists a previously missed issue`<br>`has section '…'`<br>`does not state no open issues` | The review's overview doesn't show it as clean, even with no new inline comments. Read the review body, fix or resolve what it lists, and push for a new review, or let more rounds accrue. `Needs a closer look` often leaves nothing to fix: read the sentence under the verdict, then have a human approve, or see [Passing Needs a closer look](how-it-works.md#passing-needs-a-closer-look). A verdict or section you don't recognise may mean Copilot changed its wording |
 | `latest Copilot review has no verdict overview` | The review body isn't in the overview format the action reads, so it can't prove the review clean. Check that the reviewer really is Copilot, or let more rounds accrue |
 | `latest Copilot review is for an older commit (...)` | You pushed after Copilot reviewed, so its verdict predates the current head. Wait for Copilot to re-review the new commit |
 | `latest Copilot review has no commit_id...` | The review carries no commit, so it can't be tied to the head. This is unexpected from real Copilot reviews, so check the reviewer really is Copilot and not a synthetic review posted without a `commit_id` |
 
+### PRs left to strspc-pr-approval
+
+| `reason` | Cause and fix |
+| -------- | ------------- |
+| `excluded: head '…' matches exclude-heads '…'`<br>`excluded: base '…' matches exclude-bases '…'` | Expected: [strspc-pr-approval](https://github.com/SteerSpec/strspc-pr-approval) handles this PR and posts its own check. If it shouldn't be excluded, narrow `exclude-heads` or `exclude-bases` |
+
+A run that still sets `promotion-branches`, `release-branches` or `release-author` logs a warning that
+they are deprecated and go in v2. Move those PRs to strspc-pr-approval and set `exclude-heads` to
+match them.
+
 ### Promotions that skip
+
+The promotion path is deprecated and goes in v2.
 
 | `reason` | Cause and fix |
 | -------- | ------------- |
@@ -33,6 +46,8 @@ Not approving? Every run logs a `reason`, also available as the `reason` output.
 | `commit list does not include the evaluated head …` | The head was force-pushed during the run. The next run re-evaluates it |
 
 ### Release PRs that skip
+
+The release path is deprecated and goes in v2.
 
 | `reason` | Cause and fix |
 | -------- | ------------- |

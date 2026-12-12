@@ -1,0 +1,6 @@
+# Beads: run bd's post-checkout hook (bd hooks run post-checkout) through the shim bd manages in
+# .beads/hooks/, which does nothing when bd is not installed. husky owns
+# core.hooksPath, so git never calls .beads/hooks/ on its own.
+if [ -x .beads/hooks/post-checkout ]; then
+  exec .beads/hooks/post-checkout "$@"
+fi

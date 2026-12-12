@@ -71,7 +71,12 @@ e2e/pr-auto-approve/sandbox.sh reset    # close PRs, restore the fixture files, 
 ```
 
 `sync` renders the caller from the template at that SHA and pins `uses:` to it, so no checkout runs
-under `pull_request_target`.
+under `pull_request_target`. It writes `.github/workflows/auto-approve.yml` and removes the
+`pr-auto-approve.yml` earlier harnesses wrote.
+
+The synthetic sandbox also has a repository Actions policy, `allow-pull-request-target`, that lets the
+caller's events through an org-level restriction. It matches the caller by `workflow_path`, so it
+must name `.github/workflows/auto-approve.yml`. It is set by hand, not by `setup`.
 
 `main` only moves forward: the enterprise `Compliance` ruleset forbids a force-push to the default
 branch, even for its owner. So `reset` repairs `main` with a new commit, then force-moves `develop` onto it.
@@ -207,7 +212,7 @@ include the sandbox.
 | `E2E_NUDGE_AFTER` | `120` | Seconds with no CI check on a PR before it is closed and reopened, once, to trigger CI again |
 | `E2E_POLL_INTERVAL` | `10` | Seconds between polls |
 | `E2E_APPROVE_CHECK_PATTERN` | `auto-approve` | Check name substring to exclude from CI polling |
-| `E2E_CALLER_WORKFLOW` | `pr-auto-approve.yml` | The sandbox's caller workflow file |
+| `E2E_CALLER_WORKFLOW` | `auto-approve.yml` | The sandbox's caller workflow file. `sandbox.sh sync` removes the old `pr-auto-approve.yml` |
 
 ## Scenarios
 

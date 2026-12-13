@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.14.0...v1.15.0) (2026-12-13)
+
+
+### Features
+
+* rename the action to SteerSpec PR Review ([#257](https://github.com/SteerSpec/strspc-pr-review/issues/257)) ([e459f8b](https://github.com/SteerSpec/strspc-pr-review/commit/e459f8b49a8f8b2388a2d61af572766807919573))
+
+
+### Bug Fixes
+
+* **decide:** stop the rounds threshold at high findings on the current head ([#255](https://github.com/SteerSpec/strspc-pr-review/issues/255)) ([e34cb4b](https://github.com/SteerSpec/strspc-pr-review/commit/e34cb4b955845cc88c313391266348fce98ce2e4))
+
 ## [1.14.0](https://github.com/SteerSpec/strspc-pr-review/compare/v1.13.0...v1.14.0) (2026-12-09)
 
 

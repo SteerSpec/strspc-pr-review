@@ -1,6 +1,6 @@
 {
   "name": "@steerspec/pr-auto-approve",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "GitHub Action that auto-approves PRs when GitHub Copilot's review is clean or after N review rounds (default 3)",
   "license": "Apache-2.0",
   "type": "commonjs",

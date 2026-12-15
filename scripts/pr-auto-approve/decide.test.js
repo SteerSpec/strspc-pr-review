@@ -51,8 +51,18 @@ function makeFakeGithub({
   totalCommits = commits.length,
   // Replaces the whole compare response (or throws); `calls.compare` still records.
   compareImpl,
+  // The base branch's required status checks: rules from GET rules/branches
+  // (the ruleset shape), and classic protection's required_status_checks as
+  // GET /branches returns it. Each *Impl replaces its response (or throws).
+  branchRules = [],
+  classicRequired = null,
+  branchRulesImpl,
+  getBranchImpl,
+  // The head's commit statuses, as the combined-status endpoint lists them.
+  statuses = [],
+  statusImpl,
 } = {}) {
-  const calls = { createReview: [], graphql: [], compare: [], dismiss: [] };
+  const calls = { createReview: [], graphql: [], compare: [], dismiss: [], branchRules: [], getBranch: [], status: [] };
 
   const paginate = async (fn, params, mapper) => {
     const pages = await fn(params);
@@ -72,6 +82,31 @@ function makeFakeGithub({
         listForRef: async () => ({ data: { total_count: checkRuns.length, check_runs: checkRuns } }),
       },
       repos: {
+        getBranchRules: async (args) => {
+          calls.branchRules.push(args);
+          if (branchRulesImpl) return branchRulesImpl(args);
+          return { data: branchRules };
+        },
+        getBranch: async (args) => {
+          calls.getBranch.push(args);
+          if (getBranchImpl) return getBranchImpl(args);
+          return {
+            data: {
+              name: args.branch,
+              protected: Boolean(classicRequired),
+              protection: {
+                enabled: Boolean(classicRequired),
+                required_status_checks: classicRequired ||
+                  { enforcement_level: 'off', contexts: [], checks: [] },
+              },
+            },
+          };
+        },
+        getCombinedStatusForRef: async (args) => {
+          calls.status.push(args);
+          if (statusImpl) return statusImpl(args);
+          return { data: { state: 'success', total_count: statuses.length, statuses } };
+        },
         // The compare endpoint puts the files on the first page only, capped at
         // 300: one object, not a paginated list.
         compareCommitsWithBasehead: async (args) => {
@@ -6468,4 +6503,273 @@ test('requestCopilotReview: an excluded PR gets no request and no file listing',
   assert.equal(compared, 0);
   const control = await decide.requestCopilotReview({ github, core, context, env: COPILOT_ENV });
   assert.equal(control, 'requested');
+});
+
+// -- Required status checks of the base (APPROVE-043) ----------------------
+// GitHub Actions creates a workflow's check runs only once the run is queued,
+// which can be a minute after the PR opens, while a third-party app such as
+// Socket Security can report green within seconds. A required check that has
+// not been reported yet is pending, not absent (strspc-pr-review-eaj).
+
+const SOCKET_OK = {
+  name: 'Socket Security: Project Report',
+  status: 'completed',
+  conclusion: 'success',
+  started_at: '2026-11-26T10:10:30Z',
+  app: { id: 156372 },
+};
+const requiredRule = (...contexts) => ({
+  type: 'required_status_checks',
+  parameters: {
+    strict_required_status_checks_policy: false,
+    required_status_checks: contexts.map((c) => (typeof c === 'string' ? { context: c } : c)),
+  },
+});
+const refused = (status) => async () => { throw Object.assign(new Error('Resource not accessible'), { status }); };
+
+test('required checks: a required check not yet reported holds a type-0 PR whose only checks are green', async () => {
+  await withRoundsByType('chore:0', async () => {
+    const core = makeCore();
+    const { github, calls } = makeFakeGithub({
+      checkRuns: [SOCKET_OK],
+      branchRules: [{ type: 'deletion' }, requiredRule({ context: 'e2e', integration_id: 15368 }, 'CI')],
+      getPrImpl: getPrWithTitle('chore: release'),
+    });
+    const result = await decide({ github, core, context: makeContext({ prOverrides: { title: 'chore: release' } }) });
+    assert.equal(result.decision, 'skip');
+    assert.equal(result.reason, 'required check not reported yet: e2e, CI');
+    assert.equal(calls.createReview.length, 0);
+    assert.deepEqual(calls.branchRules.map((a) => a.branch), ['develop']);
+  });
+});
+
+test('required checks: a Copilot-reviewed PR is held the same way', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({ checkRuns: [SOCKET_OK], branchRules: [requiredRule('CI')] });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, 'required check not reported yet: CI');
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('required checks: approves once every required check is reported and green', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({
+    checkRuns: [SOCKET_OK, { ...CI_OK, name: 'CI', app: { id: 15368 } }],
+    branchRules: [requiredRule({ context: 'CI', integration_id: 15368 })],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.equal(calls.createReview.length, 1);
+  assert.equal(calls.status.length, 0, 'statuses are read only for a required check with no check run');
+});
+
+test('required checks: a check of that name from another app does not stand for one pinned to an app', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({
+    checkRuns: [{ ...CI_OK, name: 'CI', app: { id: 999 } }],
+    branchRules: [requiredRule({ context: 'CI', integration_id: 15368 })],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, 'required check not reported yet: CI');
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('required checks: classic branch protection counts, unless its enforcement is off', async () => {
+  for (const [level, expected] of [['everyone', 'skip'], ['non_admins', 'skip'], ['off', 'approved']]) {
+    const core = makeCore();
+    const { github } = makeApprovableGithub({
+      classicRequired: { enforcement_level: level, contexts: ['build', 'lint'], checks: [{ context: 'build', app_id: 15368 }] },
+    });
+    const result = await decide({ github, core, context: makeContext() });
+    assert.equal(result.decision, expected, `${level}: ${result.reason}`);
+    if (expected === 'skip') assert.equal(result.reason, 'required check not reported yet: build, lint');
+  }
+});
+
+test('required checks: a required context reported as a commit status is present', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({
+    branchRules: [requiredRule('license/cla')],
+    statuses: [{ context: 'license/cla', state: 'success' }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.equal(calls.status[0].ref, 'deadbeef');
+});
+
+test('required checks: a required commit status stands for the check only once it has succeeded', async () => {
+  for (const state of ['pending', 'failure', 'error']) {
+    const core = makeCore();
+    const { github, calls } = makeApprovableGithub({
+      branchRules: [requiredRule('ci/jenkins', 'license/cla')],
+      statuses: [{ context: 'ci/jenkins', state }, { context: 'license/cla', state: 'success' }],
+    });
+    const result = await decide({ github, core, context: makeContext() });
+    assert.equal(result.decision, 'skip', state);
+    assert.equal(result.reason, `required check not passed yet: ci/jenkins (${state})`);
+    assert.equal(calls.createReview.length, 0);
+  }
+});
+
+test('required checks: an unreported check is named before a status that has not passed', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({
+    branchRules: [requiredRule('ci/jenkins', 'CI')],
+    statuses: [{ context: 'ci/jenkins', state: 'pending' }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.reason, 'required check not reported yet: CI');
+});
+
+test('required checks: with no check run at all, a passed required status still meets the no-checks gate', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({
+    checkRuns: [], branchRules: [requiredRule('license/cla')], statuses: [{ context: 'license/cla', state: 'success' }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.reason, 'no checks on head SHA yet');
+});
+
+test('required checks: statuses that cannot be read leave the check unreported, and say what to grant', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({ branchRules: [requiredRule('license/cla')], statusImpl: refused(403) });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason,
+    'required check not reported yet: license/cla — reading commit statuses was refused (403); grant `statuses: read` to this job');
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('required checks: a refused rules read falls back to branch protection and says so', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({
+    branchRulesImpl: refused(403),
+    classicRequired: { enforcement_level: 'everyone', contexts: ['ci'], checks: [] },
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.match(result.reason,
+    /; required checks: the rulesets of develop \(403\) could not be read, so a required check they name may not have been waited for$/);
+  assert.equal(calls.createReview.length, 1);
+  assert.ok(core.warnings.some((w) => /rulesets of develop \(403\) could not be read/.test(w)), core.warnings.join('\n'));
+});
+
+test('required checks: both reads refused: the checks on the head alone are gated, as before', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({ branchRulesImpl: refused(404), getBranchImpl: refused(403) });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.match(result.reason,
+    /; required checks: the rulesets of develop \(404\) and the branch protection of develop \(403\) could not be read, /);
+});
+
+test('required checks: the note also explains a skip', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({ checkRuns: [], branchRulesImpl: refused(403) });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.match(result.reason, /^no checks on head SHA yet; required checks: the rulesets of develop \(403\) could not be read/);
+});
+
+test('required checks: any other read failure is an evaluation failure, never an approval', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({ branchRulesImpl: refused(500) });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.match(result.reason, /^evaluation failed: 500/);
+  assert.equal(calls.createReview.length, 0);
+});
+
+test('required checks: allow-no-checks does not pass a required check that has not been reported', async () => {
+  await withEnv({ AUTO_APPROVE_ALLOW_NO_CHECKS: 'true' }, async () => {
+    const core = makeCore();
+    const { github, calls } = makeApprovableGithub({ checkRuns: [], branchRules: [requiredRule('CI')] });
+    const result = await decide({ github, core, context: makeContext() });
+    assert.equal(result.decision, 'skip');
+    assert.equal(result.reason, 'required check not reported yet: CI');
+    assert.equal(calls.createReview.length, 0);
+  });
+});
+
+test('required checks: a failing check comes first, so the withdrawal still happens', async () => {
+  const core = makeCore();
+  const { github, calls } = makeFakeGithub({
+    checkRuns: [{ ...SOCKET_OK, conclusion: 'failure' }],
+    branchRules: [requiredRule('CI')],
+    reviews: [{ id: 7, state: 'APPROVED', submitted_at: '2026-04-16T10:00:00Z', user: { login: 'axeptio-bot' } }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.match(result.reason, /^failing check: Socket Security/);
+  assert.equal(calls.dismiss.length, 1);
+});
+
+test('required checks: a running check is named before an unreported one', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({
+    checkRuns: [{ ...SOCKET_OK, status: 'in_progress', conclusion: null }],
+    branchRules: [requiredRule('CI')],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.reason, `check still running: ${SOCKET_OK.name}`);
+});
+
+// The run's own check and an unfinished companion check are dropped from the
+// gate, but they are on the head, so a ruleset requiring them is satisfied.
+test('required checks: this job\'s own check counts as reported', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({
+    checkRuns: [CI_OK, {
+      name: 'auto-approve', status: 'in_progress', conclusion: null, started_at: '2026-04-15T10:02:00Z',
+      app: { id: 15368 }, details_url: 'https://github.com/x/y/actions/runs/111/job/1',
+    }],
+    branchRules: [requiredRule('auto-approve')],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'approved', result.reason);
+});
+
+test('required checks: read once per run, even when the review wait gates the checks again', async () => {
+  await withEnv({ AUTO_APPROVE_COPILOT_WAIT_SECONDS: '30', AUTO_APPROVE_COPILOT_POLL_MS: '5' }, async () => {
+    const core = makeCore();
+    const { github, calls, state } = makePollingGithub(
+      [[CI_OK, { ...CI_OK, name: 'CI' }]],
+      {
+        reviewSequence: [[], [CLEAN_COPILOT_REVIEW]],
+        reviewComments: { 1: [] },
+        branchRules: [requiredRule('CI')],
+      },
+    );
+    const result = await decide({ github, context: makeContext(), core, sleep: realSleep });
+    assert.equal(result.decision, 'approved', result.reason);
+    assert.ok(state.calls >= 2, 'the checks were gated again after the wait');
+    assert.equal(calls.branchRules.length, 1);
+    assert.equal(calls.getBranch.length, 1);
+  });
+});
+
+// Decided: a missing required check ends the run like a running one does; the
+// Copilot wait is not extended for it. CI's own completion re-enters.
+test('required checks: with the Copilot wait on, an unreported required check still skips at once', async () => {
+  await withEnv({ AUTO_APPROVE_COPILOT_WAIT_SECONDS: '30', AUTO_APPROVE_COPILOT_POLL_MS: '5' }, async () => {
+    const core = makeCore();
+    const { github, calls, state } = makePollingGithub([[SOCKET_OK]], {
+      reviews: [CLEAN_COPILOT_REVIEW], reviewComments: { 1: [] }, branchRules: [requiredRule('CI')],
+    });
+    const result = await decide({ github, context: makeContext(), core, sleep: realSleep });
+    assert.equal(result.reason, 'required check not reported yet: CI');
+    assert.equal(state.calls, 1);
+    assert.equal(calls.createReview.length, 0);
+  });
+});
+
+test('required checks: a sweep reads each base once', async () => {
+  const core = sweepCore();
+  const { github, calls } = makeSweepGithub([openPr(42), openPr(43)], { branchRules: [requiredRule('ci')] });
+  const result = await decide({ github, context: makeSweepContext(), core });
+  assert.equal(result.decision, 'approved', result.reason);
+  assert.equal(calls.branchRules.length, 1);
+  assert.equal(calls.getBranch.length, 1);
 });

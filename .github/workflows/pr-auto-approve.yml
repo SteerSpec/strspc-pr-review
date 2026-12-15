@@ -95,6 +95,7 @@ permissions:
   contents: read
   checks: read
   actions: read
+  statuses: read
 
 concurrency:
   # Serialize runs per PR. For check_run events the PR number comes from

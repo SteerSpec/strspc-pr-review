@@ -6,9 +6,9 @@
     "description": "When the action may approve a pull request, and when it must refuse or take an approval back."
   },
   "rule_set": {
-    "version": "0.1.56",
-    "timestamp": "2026-12-11T11:37:04Z",
-    "hash": "blake3:e568821e6d3daa9ab421877f7e95e7b06596f7b5723532d73b89f1ff342bb3c4"
+    "version": "0.1.59",
+    "timestamp": "2026-12-15T20:37:11Z",
+    "hash": "blake3:cfde2235da156d3b34c144508617ebe96512ec9404cc42f820014903386fc6ea"
   },
   "rules": [
     {
@@ -388,7 +388,35 @@
       "added_by": "github:pleberre",
       "added_at": "2026-12-11",
       "supersedes": null
+    },
+    {
+      "id": "APPROVE-043",
+      "revision": 0,
+      "state": "D",
+      "body": "The action MUST NOT approve a pull request while a status check required on its base branch by a ruleset or by branch protection is reported on its head by neither a check run nor a commit status.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-15",
+      "supersedes": null
     }
   ],
-  "notes": []
+  "notes": [
+    {
+      "id": "APPROVE-043/01",
+      "rule_ref": "APPROVE-043",
+      "type": "rationale",
+      "content": "GitHub Actions creates a workflow's check runs only once its run is queued, which can be a minute after the pull request opens, while a third-party app can report green within seconds. Release PR #215 was approved as release-pr at 10:10:58 on the two Socket Security checks alone; CI, E2E and E2E Copilot appeared at 10:11:46 (strspc-pr-review-eaj).",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-15",
+      "revision": 0
+    },
+    {
+      "id": "APPROVE-043/02",
+      "rule_ref": "APPROVE-043",
+      "type": "clarification",
+      "content": "When the token is refused (403 or 404) the rulesets or the branch protection of the base, that source is left out and the reason says so; the gate is then the checks on the head alone. When it is refused the commit statuses, a required check with no check run counts as not reported. Required workflows are not covered, since their rule does not name their checks.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-15",
+      "revision": 0
+    }
+  ]
 }

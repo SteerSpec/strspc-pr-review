@@ -32,6 +32,7 @@ jobs:
       contents: read
       checks: read
       actions: read
+      statuses: read
     # concurrency and if: omitted here, keep them from the template
     steps:
       # @v1 takes every v1.x release; to review each upgrade, pin a commit SHA
@@ -53,7 +54,7 @@ Two tokens do different jobs, and the split matters:
 | Token | Used for | Needs |
 | ----- | -------- | ----- |
 | `bot-github-token` | Posting the approval, and dismissing the bot's own approval | `Pull requests: write` |
-| [`github-token`](inputs.md#tokens), default `GITHUB_TOKEN` | Every read: check runs, the PR, its reviews, changed files | `checks: read`, `contents: read`, `actions: read` (to tell strspc-pr-approval's job from CI, APPROVE-038), and `pull-requests: write` for the review request and the dismissal fallback |
+| [`github-token`](inputs.md#tokens), default `GITHUB_TOKEN` | Every read: check runs, the PR, its reviews, changed files | `checks: read`, `contents: read`, `actions: read` (to tell strspc-pr-approval's job from CI, APPROVE-038), `statuses: read` (for a required check of the base reported as a commit status, APPROVE-043), and `pull-requests: write` for the review request and the dismissal fallback |
 
 Listing check runs needs the **`Checks`** permission, and fine-grained PATs can't be granted it. A PAT
 doing the reading works on public repositories, where check runs are readable without it, and fails

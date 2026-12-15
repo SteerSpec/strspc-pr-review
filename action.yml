@@ -32,12 +32,17 @@ inputs:
       Token used for every READ (check runs, the PR, its reviews and their
       comments). Defaults to the workflow's GITHUB_TOKEN, which is what makes
       this work on private repositories. The action needs `checks: read`,
-      `pull-requests: write`, `contents: read` and `actions: read` from it and
-      nothing else; the shipped template grants all four. `contents: read` is for the commit
+      `pull-requests: write`, `contents: read`, `actions: read` and
+      `statuses: read` from it and nothing else; the shipped template grants
+      all five. `statuses: read` is for a required check of the base branch
+      that no check run reports, since a commit status can report it instead.
+      `contents: read` is for the commit
       comparison that lists a PR's changed files when rounds-by-type relaxes
       its type or protected-paths is set (the list is pinned to the evaluated
       head SHA that way), and for the branch, commit and config lookups of promotion-branches and
-      release-branches. Override only if you have a reason to read as someone else.
+      release-branches, and for the base branch's protection, read with its
+      rulesets to learn its required checks. Override only if you have a reason
+      to read as someone else.
   base-branch:
     required: false
     default: 'main'
@@ -213,7 +218,8 @@ inputs:
     description: >-
       When true, skip the "all checks must pass" gate when no external check
       runs exist for the head SHA (e.g., docs-only PRs that trigger no CI).
-      Defaults to false (safe default: require at least one passing check).
+      A check the base branch's rulesets or protection require is still waited
+      for. Defaults to false (safe default: require at least one passing check).
   companion-workflow:
     required: false
     default: '.github/workflows/pr-approval.yml'

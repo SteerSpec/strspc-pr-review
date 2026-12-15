@@ -948,7 +948,112 @@ async function fetchCheckRuns({ github, context, owner, repo, headSha, core }) {
       latestByKey.set(key, Object.assign({}, cr, { _ts: ts }));
     }
   }
-  return [...latestByKey.values()];
+  const gated = [...latestByKey.values()];
+  // Every check on the head, the ones dropped above included: a required check
+  // that is this job's own, or an unfinished companion run, is still reported.
+  Object.defineProperty(gated, 'reported', { value: validCheckRuns });
+  return gated;
+}
+
+// --- Required status checks of the base (APPROVE-043) ------------------------
+// GitHub Actions creates a workflow's check runs only once its run is queued,
+// which on release PR #215 was 82 s after the PR opened, while a third-party
+// app (Socket Security) had reported green within seconds. The checks on the
+// head then looked complete, and a path that needs no Copilot review approved
+// before CI existed. The base branch's required checks say what is still to
+// come: one that has not been reported is pending.
+//
+// Two sources, unioned: the rulesets (GET rules/branches/{branch}, every active
+// rule that applies, repository or organization level, readable with metadata
+// access), and classic branch protection as GET /branches/{branch} reports it
+// (contents: read; /protection itself would need admin). A 403 or 404 from
+// either leaves that source out and says so in the reason: the gate is then
+// the checks on the head alone, as before this rule. Any other failure throws.
+// Required workflows (the `workflows` rule) are not covered: their check names
+// are not in the rule.
+const REQUIRED_READ_REFUSED = new Set([403, 404]);
+// Per client, so a sweep reads each base once and an event run once.
+const requiredChecksCache = new WeakMap();
+
+function readRequiredChecks({ github, owner, repo, branch }) {
+  let byBase = requiredChecksCache.get(github);
+  if (!byBase) {
+    byBase = new Map();
+    requiredChecksCache.set(github, byBase);
+  }
+  const key = `${owner}/${repo}:${branch}`;
+  if (!byBase.has(key)) {
+    const read = loadRequiredChecks({ github, owner, repo, branch });
+    // A failure is not cached: the next PR of a sweep tries again.
+    read.catch(() => byBase.delete(key));
+    byBase.set(key, read);
+  }
+  return byBase.get(key);
+}
+
+// { required: [{ context, appId }], unread: ['the rulesets of main (403)', ...] }.
+// appId null means any source may report it.
+async function loadRequiredChecks({ github, owner, repo, branch }) {
+  const required = [];
+  const add = (context, appId) => {
+    if (!context) return;
+    // -1 is classic protection's "any source"; an absent id means the same.
+    const id = Number.isInteger(appId) && appId > 0 ? appId : null;
+    if (!required.some((r) => r.context === context && r.appId === id)) required.push({ context, appId: id });
+  };
+  const unread = [];
+  const refusedOr = (err, what) => {
+    if (!err || !REQUIRED_READ_REFUSED.has(err.status)) throw err;
+    unread.push(`${what} of ${branch} (${err.status})`);
+  };
+  try {
+    const rules = await github.paginate(github.rest.repos.getBranchRules, { owner, repo, branch, per_page: 100 });
+    for (const rule of rules || []) {
+      if (!rule || rule.type !== 'required_status_checks') continue;
+      for (const c of (rule.parameters && rule.parameters.required_status_checks) || []) {
+        add(c && c.context, c && c.integration_id);
+      }
+    }
+  } catch (err) {
+    refusedOr(err, 'the rulesets');
+  }
+  try {
+    const { data } = await github.rest.repos.getBranch({ owner, repo, branch });
+    const protection = data && data.protection;
+    const rsc = protection && protection.enabled !== false && protection.required_status_checks;
+    if (rsc && rsc.enforcement_level !== 'off') {
+      const checks = rsc.checks || [];
+      for (const c of checks) add(c && c.context, c && c.app_id);
+      for (const context of rsc.contexts || []) {
+        if (!checks.some((c) => c && c.context === context)) add(context, null);
+      }
+    }
+  } catch (err) {
+    refusedOr(err, 'the branch protection');
+  }
+  return { required, unread };
+}
+
+// The required checks no check run on the head reports. A run of another app
+// does not stand for a check pinned to one.
+function unreportedRequiredChecks(required, reported) {
+  return required.filter(({ context, appId }) => !reported.some((cr) => cr && cr.name === context &&
+    (appId === null || (cr.app && cr.app.id === appId))));
+}
+
+// The head's commit statuses, latest per context. Read only when a required
+// check has no check run, since a status can report it instead.
+async function fetchCommitStatuses({ github, owner, repo, headSha }) {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const { data } = await github.rest.repos.getCombinedStatusForRef({
+      owner, repo, ref: headSha, per_page: 100, page,
+    });
+    const statuses = (data && data.statuses) || [];
+    all.push(...statuses);
+    if (statuses.length === 0 || all.length >= (data.total_count || 0)) break;
+  }
+  return all;
 }
 
 // Poll until every check completes, one fails, or the deadline passes, and
@@ -1475,12 +1580,15 @@ async function decideInner({
   // comments" alone would send a `docs:1` author looking for a bug in the
   // mapping, when the answer is the code file in the diff.
   let thresholdNote = '';
+  // Set when the base's required checks could not all be read (APPROVE-043),
+  // and appended after it, for the same reason.
+  let requiredNote = '';
 
   // `comment` is what the decision does to the status comment (COMMENT). Left
   // out, an approval resolves it, a skip about a resolved PR is WAITING, and an
   // error leaves it alone: the job fails loudly enough.
   const setDecision = async (decision, bareReason, comment) => {
-    const reason = thresholdNote ? `${bareReason}; ${thresholdNote}` : bareReason;
+    const reason = [bareReason, thresholdNote, requiredNote].filter(Boolean).join('; ');
     status.prNumber = pr ? pr.number : null;
     status.kind = comment || {
       approved: COMMENT.RESOLVED, skip: COMMENT.WAITING,
@@ -1921,13 +2029,28 @@ async function decideInner({
 
   // The CI gates, applied here and again after any review wait below: a
   // rerun or a late-registered check can change the picture while we poll.
+  // The base's required checks, read once for the run (APPROVE-043).
+  const { required: requiredChecks, unread: requiredUnread } = await readRequiredChecks({
+    github, owner, repo, branch: pr.base.ref,
+  });
+  if (requiredUnread.length > 0) {
+    requiredNote = `required checks: ${requiredUnread.join(' and ')} could not be read, ` +
+      'so a required check they name may not have been waited for';
+    core.warning(`pr-auto-approve: ${requiredNote}`);
+  }
+  const noChecksGate = () => {
+    if (!getAllowNoChecks()) return setDecision('skip', 'no checks on head SHA yet');
+    core.warning('pr-auto-approve: no external checks found; proceeding because allow-no-checks=true');
+    return null;
+  };
   const checkGate = async (allRuns) => {
     const runs = gatedRuns(allRuns);
-    if (runs.length === 0) {
-      if (!getAllowNoChecks()) {
-        return setDecision('skip', 'no checks on head SHA yet');
-      }
-      core.warning('pr-auto-approve: no external checks found; proceeding because allow-no-checks=true');
+    let unreported = unreportedRequiredChecks(requiredChecks, allRuns.reported || allRuns);
+    // A required check still to come is not "no checks": allow-no-checks must
+    // not pass it, so the empty gate waits until the statuses are read below.
+    if (runs.length === 0 && unreported.length === 0) {
+      const none = await noChecksGate();
+      if (none) return none;
     }
     const badCheck = runs.find(isFailedCheck);
     if (badCheck) {
@@ -1947,6 +2070,30 @@ async function decideInner({
     if (pending) {
       return setDecision('skip', `check still running: ${pending.name}` +
         (pending.runLookupRefused ? RUN_LOOKUP_REFUSED_HINT : ''));
+    }
+    if (unreported.length > 0) {
+      // A commit status can report a required check instead of a check run.
+      // Only a successful one stands for it: status-based CI registers as
+      // pending before it has run.
+      let hint = '';
+      let unpassed = [];
+      try {
+        const statuses = await fetchCommitStatuses({ github, owner, repo, headSha });
+        const statusOf = (context) => statuses.find((st) => st && st.context === context);
+        unpassed = unreported.filter(({ context }) => statusOf(context) && statusOf(context).state !== 'success')
+          .map(({ context }) => `${context} (${statusOf(context).state})`);
+        unreported = unreported.filter(({ context }) => !statusOf(context));
+      } catch (err) {
+        if (!err || !REQUIRED_READ_REFUSED.has(err.status)) throw err;
+        // Unreadable, so not known to be there: the safe reading is pending.
+        hint = ` — reading commit statuses was refused (${err.status}); grant \`statuses: read\` to this job`;
+      }
+      const names = (list) => [...new Set(list)].join(', ');
+      if (unreported.length > 0) {
+        return setDecision('skip', `required check not reported yet: ${names(unreported.map((r) => r.context))}${hint}`);
+      }
+      if (unpassed.length > 0) return setDecision('skip', `required check not passed yet: ${names(unpassed)}`);
+      if (runs.length === 0) return noChecksGate();
     }
     return null;
   };

@@ -53,6 +53,10 @@
       "PROMOTION_BRANCHES": "develop:main",
       "RELEASE_BRANCHES": "develop:main",
       "RELEASE_AUTHOR": "someone-else[bot]"
+    },
+    "required": {
+      "BASE_BRANCH": "e2e-required",
+      "ROUNDS_BY_TYPE": "chore:0,default:3"
     }
   },
   "exemptions": {
@@ -304,6 +308,19 @@
       ],
       "rules": [
         "APPROVE-007"
+      ]
+    },
+    {
+      "name": "required-check-unreported",
+      "group": "types",
+      "profile": "required",
+      "decision": "skip",
+      "reason": "^required check not reported yet: e2e-never-reported",
+      "inputs": [
+        "rounds-by-type"
+      ],
+      "rules": [
+        "APPROVE-043"
       ]
     },
     {

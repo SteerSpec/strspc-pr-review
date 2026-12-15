@@ -2228,6 +2228,106 @@ test('countHighFindings counts open and previously missed, not resolved', () => 
   assert.equal(countHighFindings(null), 0);
 });
 
+// The bot approved the head on the rounds threshold while Copilot's latest
+// review was of an older commit (#255 follow-up). Copilot then reviews the head
+// itself: a fourth round, whose body decides whether the approval may stand.
+// `reviewDecision` defaults to APPROVED, as the bot's approval makes it in a repo
+// that requires reviews: that gate returns before the bot's own idempotency check.
+async function decideAfterRoundsApproval(latestBody, {
+  latestCommit = 'deadbeef', reviewDecision = 'APPROVED', approver = 'axeptio-bot',
+  rounds = 4, dismissImpl,
+} = {}) {
+  const core = makeCore();
+  const failures = [];
+  core.setFailed = (m) => failures.push(m);
+  const cp = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
+  const reviews = [];
+  for (let i = 1; i < rounds; i += 1) {
+    reviews.push({ id: i, state: 'COMMENTED', submitted_at: `2026-04-15T0${i}:00:00Z`, commit_id: 'cafebabe', user: cp });
+  }
+  reviews.push({
+    id: 20, state: 'APPROVED', submitted_at: '2026-04-15T08:30:00Z', commit_id: 'deadbeef',
+    user: { login: approver }, body: 'Auto-approved: 3-rounds (3 Copilot reviews).',
+  });
+  reviews.push({ id: 30, state: 'COMMENTED', submitted_at: '2026-04-15T09:00:00Z', commit_id: latestCommit, user: cp, body: latestBody });
+  const { github, calls } = makeFakeGithub({ reviews, reviewDecision });
+  const dismissed = [];
+  github.rest.pulls.dismissReview = dismissImpl || (async (a) => {
+    dismissed.push(a);
+    reviews.find((r) => r.id === a.review_id).state = 'DISMISSED';
+    return { data: {} };
+  });
+  const result = await decide({ github, context: makeContext(), core });
+  return { result, calls, dismissed, failures };
+}
+
+for (const reviewDecision of ['APPROVED', null]) {
+  test(`a later review of the head listing high findings withdraws the bot's approval (APPROVE-043, reviewDecision=${reviewDecision})`, async () => {
+    const { result, calls, dismissed } = await decideAfterRoundsApproval(severityBody(), { reviewDecision });
+    assert.equal(result.decision, 'skip');
+    assert.equal(result.reason,
+      'rounds threshold reached, but the latest Copilot review of deadbeef lists 2 high or critical finding(s); approval withdrawn');
+    assert.deepEqual(dismissed.map((d) => d.review_id), [20]);
+    assert.equal(dismissed[0].message,
+      'Withdrawn: the latest Copilot review of deadbeef lists 2 high or critical finding(s).');
+    assert.equal(calls.createReview.length, 0);
+  });
+}
+
+test('a high-finding withdrawal fails closed when the approval cannot be dismissed (APPROVE-014, APPROVE-043)', async () => {
+  const { result, failures } = await decideAfterRoundsApproval(severityBody(), {
+    dismissImpl: async () => { throw Object.assign(new Error('forbidden'), { status: 403 }); },
+  });
+  assert.equal(result.decision, 'error');
+  assert.match(result.reason, /could not withdraw the stale approval \(review 20\): 403 forbidden/);
+  assert.equal(failures.length, 1);
+});
+
+// Every other state keeps the idempotency short-circuit: nothing is dismissed.
+for (const [name, body, opts] of [
+  ['high findings in a review of an older commit', () => severityBody(), { latestCommit: 'cafebabe', reviewDecision: null }],
+  ['only medium and low findings on the head', () => severityBody({ open: ['Medium'], missed: ['Low'], resolved: [] }), { reviewDecision: null }],
+  ['high findings only resolved since the last review', () => severityBody({ open: [], missed: [], resolved: ['High'] }), { reviewDecision: null }],
+]) {
+  test(`a bot approval of the head stands over ${name}`, async () => {
+    const { result, dismissed } = await decideAfterRoundsApproval(body(), opts);
+    assert.equal(result.decision, 'skip');
+    assert.equal(result.reason, 'bot already approved head deadbeef');
+    assert.equal(dismissed.length, 0);
+  });
+}
+
+test('high findings below the rounds threshold do not withdraw a bot approval of the head', async () => {
+  const { result, dismissed } = await decideAfterRoundsApproval(severityBody(), { rounds: 2, reviewDecision: null });
+  assert.equal(result.reason, 'bot already approved head deadbeef');
+  assert.equal(dismissed.length, 0);
+});
+
+test('high findings on the head leave a human approval alone', async () => {
+  const { result, dismissed } = await decideAfterRoundsApproval(severityBody(), { approver: 'a-human', reviewDecision: 'APPROVED' });
+  assert.equal(result.reason, 'PR already approved (reviewDecision=APPROVED)');
+  assert.equal(dismissed.length, 0);
+});
+
+test('high findings on the head do not withdraw a copilot-optional approval', async () => {
+  await withRoundsByType('chore:0', async () => {
+    const core = makeCore();
+    const cp = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
+    const { github } = makeFakeGithub({
+      reviews: [
+        { id: 20, state: 'APPROVED', submitted_at: '2026-04-15T08:00:00Z', user: { login: 'axeptio-bot' }, body: 'Auto-approved. <!-- pr-auto-approve:threshold=0 -->' },
+        { id: 30, state: 'COMMENTED', submitted_at: '2026-04-15T09:00:00Z', user: cp, body: severityBody() },
+      ],
+      getPrImpl: getPrWithTitle('chore(deps): bump x'),
+    });
+    github.rest.pulls.dismissReview = async () => { throw new Error('must not dismiss'); };
+    const result = await decide({
+      github, core, context: makeContext({ prOverrides: { title: 'chore(deps): bump x' } }),
+    });
+    assert.equal(result.reason, 'bot already approved head deadbeef');
+  });
+});
+
 test('top-level try/catch: checks.listForRef throws → clean skip', async () => {
   const core = makeCore();
   const err = new Error('Bad credentials');

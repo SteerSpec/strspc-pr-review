@@ -1,0 +1,78 @@
+name: E2E dispatch re-evaluation
+
+# Re-evaluates a PR once an e2e run dispatched on its branch has finished.
+#
+# A dispatched E2E or E2E Copilot run attaches its jobs (plan, group *, e2e,
+# e2e-copilot) as check runs to its branch's head commit, so while it runs,
+# auto-approve.yml skips that branch's PR with "check still running". When it
+# finishes, its workflow_run event carries an empty pull_requests array: GitHub
+# fills that array only for runs a pull request started. auto-approve.yml's
+# job if: drops such runs on purpose (see the pull_requests[0] != null guard
+# there), so nothing would evaluate the PR again until the next push, review or
+# hourly sweep.
+#
+# This workflow closes that gap without touching the caller, which stays in
+# step with templates/pr-auto-approve.yml. For a dispatched run whose commit is
+# still the head of an open PR, it dispatches auto-approve.yml on the default
+# branch: a sweep, which evaluates every open PR under the same rules. The gate
+# stays honest: the dispatch happens only after the e2e run has completed, so
+# its checks are final, and a failed e2e check still blocks.
+#
+# Why a workflow of its own and not a last job in e2e.yml: any job of the e2e
+# run is itself a check on the PR's head, still running when it would trigger
+# the evaluation. This workflow is started by workflow_run, so its job runs on
+# the default branch's head commit, not the PR's. One exception: a PR whose
+# head IS the default branch (a promotion) shares that commit, and this job
+# would be a running check there. It ends seconds after the dispatch, before
+# the sweep's runner has started, and the hourly sweep covers the rare miss.
+#
+# GITHUB_TOKEN, not BOT_TOKEN: events GITHUB_TOKEN causes start no workflow
+# run, except workflow_dispatch and repository_dispatch, so its dispatch does
+# start the sweep. The dispatch needs `actions: write`; listing the PRs needs
+# `pull-requests: read`. Nothing is checked out and nothing from the PR runs.
+# workflow_run always runs the default branch's copy of this file, so a branch
+# cannot change what it does.
+on:
+  workflow_run:
+    workflows: ['E2E', 'E2E Copilot']
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  reevaluate:
+    # Dispatched runs only: a pull_request run already re-enters auto-approve.yml
+    # through its own workflow_run, with its PR attached. A skipped run blocked
+    # nothing. Every other conclusion re-evaluates, a failure too: the sweep then
+    # records the failing check (and withdraws an approval it made earlier).
+    if: >-
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Sweep if the run's commit heads an open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -o pipefail
+          # Only a PR whose head is still the run's commit had its gate blocked:
+          # after a newer push, the e2e checks sit on a commit the PR no longer has.
+          prs=$(gh pr list --head "$BRANCH" --state open --json number,headRefOid \
+            --jq '[.[] | select(.headRefOid == env.SHA) | "#\(.number)"] | join(" ")')
+          if [ -z "$prs" ]; then
+            echo "No open PR has $SHA ($BRANCH) as its head: nothing to re-evaluate."
+            exit 0
+          fi
+          echo "Dispatching the auto-approve sweep on $DEFAULT_BRANCH for $prs."
+          # auto-approve.yml admits a dispatch of the default branch only.
+          gh workflow run auto-approve.yml --ref "$DEFAULT_BRANCH"

@@ -142,6 +142,12 @@ gh workflow run e2e.yml --ref my-branch                                    # eve
 gh workflow run e2e.yml --ref my-branch -f scenarios="draft release-clean"  # just these
 ```
 
+A dispatched run's checks land on the branch's head commit, so while it runs, `auto-approve.yml` skips that
+branch's PR with `check still running`. GitHub attaches no PR to a dispatched run's `workflow_run` event, so
+the caller cannot re-enter from it; `.github/workflows/e2e-reevaluate.yml` dispatches the caller's sweep on
+`develop` instead, once the run (of `e2e.yml` or `e2e-copilot.yml`) has finished, if its commit is still the
+head of an open PR.
+
 Each group runs as its own job, one after another, and a final `e2e` job reports them as one check. That
 check is the one `main` requires. When a group fails, **Re-run failed jobs** repeats only that group, not the
 whole suite of about 34 minutes. Each group syncs the sandbox first, which adds about a minute per group.

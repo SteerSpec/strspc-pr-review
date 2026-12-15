@@ -209,6 +209,8 @@ include the sandbox.
 | `E2E_GRACE` | `15` | Seconds to wait before asserting no approval. The expected decision has already been seen by then |
 | `E2E_GH_RETRIES` | `3` | Retries of a `gh` call that hits a transient GitHub error: a 5xx, GraphQL's "Something went wrong", or a dropped connection. Nothing else is retried |
 | `E2E_GH_RETRY_DELAY` | `10` | Seconds before the first retry. Each later retry waits that much longer |
+| `E2E_REF_TRIES` | `5` | Reads of a branch that answers 404, as one created moments earlier can, before the harness gives up. Any other error fails at once |
+| `E2E_REF_RETRY_DELAY` | `2` | Seconds before the second read. Each later read waits that much longer |
 | `E2E_NUDGE_AFTER` | `120` | Seconds with no CI check on a PR before it is closed and reopened, once, to trigger CI again |
 | `E2E_POLL_INTERVAL` | `10` | Seconds between polls |
 | `E2E_APPROVE_CHECK_PATTERN` | `auto-approve` | Check name substring to exclude from CI polling |

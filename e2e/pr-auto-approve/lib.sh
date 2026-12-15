@@ -25,6 +25,8 @@
 #   E2E_BOT_TOKEN           — token for the approver login, which authors the PR
 #                             some scenarios need from a second identity
 #   E2E_GH_RETRIES, E2E_GH_RETRY_DELAY — retries of a gh call on a transient error (3, 10s)
+#   E2E_REF_TRIES, E2E_REF_RETRY_DELAY — reads of a branch that still 404s, e.g. one
+#                             created moments earlier (5, 2s)
 #   E2E_NUDGE_AFTER         — seconds without CI on a PR before reopening it once (120)
 #   E2E_POLL_INTERVAL       — seconds between polls (10)
 #   E2E_EXPECT_SHA          — the commit that must stay pinned in the sandbox's caller
@@ -128,13 +130,36 @@ as_bot() {
   GH_TOKEN="$E2E_BOT_TOKEN" "$@"
 }
 
+# Prints a branch's head SHA. A branch created moments earlier can still read as
+# 404: the release scenarios create one with the admin token and then commit to
+# it as the bot. So a 404 is read again, E2E_REF_TRIES times in all, waiting a
+# little longer each time; any other error fails at once. The gh wrapper does
+# not cover this, because a 404 is a real answer everywhere else.
+branch_head() {
+  local branch="$1" tries="${E2E_REF_TRIES:-5}" delay="${E2E_REF_RETRY_DELAY:-2}" try=1 sha err
+  err=$(mktemp)
+  while true; do
+    if sha=$(gh api "repos/$REPO/git/ref/heads/$branch" -q .object.sha 2>"$err") && [[ -n "$sha" ]]; then
+      rm -f "$err"
+      printf '%s\n' "$sha"
+      return 0
+    fi
+    if ((try >= tries)) || ! grep -q 'HTTP 404' "$err"; then
+      cat "$err" >&2
+      rm -f "$err"
+      fail "could not read branch $branch in $REPO, gave up after $try of $tries reads"
+    fi
+    sleep $((try * delay))
+    try=$((try + 1))
+  done
+}
+
 # Commits one file with createCommitOnBranch, which GitHub signs. The contents
 # API leaves a user token's commit unsigned, and neither the Signed Commit
 # ruleset nor the release path's verified-author gate would accept that.
 commit_file() {
   local branch="$1" path="$2" text="$3" message="$4" head
-  head=$(gh api "repos/$REPO/git/ref/heads/$branch" -q .object.sha)
-  [[ -n "$head" ]] || fail "could not read $branch from $REPO"
+  head=$(branch_head "$branch") || exit 1
   jq -n --arg repo "$REPO" --arg branch "$branch" --arg head "$head" --arg path "$path" \
     --arg message "$message" --arg contents "$(printf '%s' "$text" | b64_oneline)" '{
       query: "mutation($i: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $i) { commit { oid } } }",
@@ -150,8 +175,7 @@ commit_file() {
 # a premium request.
 commit_dir() {
   local branch="$1" dir="$2" message="$3" head path additions='[]'
-  head=$(gh api "repos/$REPO/git/ref/heads/$branch" -q .object.sha)
-  [[ -n "$head" ]] || fail "could not read $branch from $REPO"
+  head=$(branch_head "$branch") || exit 1
   while IFS= read -r path; do
     additions=$(jq -c --arg p "$path" --arg c "$(b64_oneline <"$dir/$path")" \
       '. + [{path: $p, contents: $c}]' <<<"$additions")
@@ -170,8 +194,7 @@ commit_dir() {
 # As commit_file, for removing a file.
 delete_file() {
   local branch="$1" path="$2" message="$3" head
-  head=$(gh api "repos/$REPO/git/ref/heads/$branch" -q .object.sha)
-  [[ -n "$head" ]] || fail "could not read $branch from $REPO"
+  head=$(branch_head "$branch") || exit 1
   jq -n --arg repo "$REPO" --arg branch "$branch" --arg head "$head" --arg path "$path" \
     --arg message "$message" '{
       query: "mutation($i: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $i) { commit { oid } } }",

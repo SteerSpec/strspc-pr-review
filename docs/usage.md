@@ -217,7 +217,7 @@ suppressed:
 | Signal | Why it never runs the job |
 | ------ | ------------------------- |
 | `check_run` | Copilot's check run, where it registers one, is created with `GITHUB_TOKEN` (recursion guard) |
-| `pull_request_review` | The run **is** created, then held at `action_required` pending manual approval |
+| `pull_request_review` | The run **is** created, then held at `action_required` pending manual approval, and later concluded as `failure` |
 | `workflow_run` from Copilot's own review workflow | Same actor, so same approval gate |
 
 For the second row, the investigation in
@@ -227,6 +227,17 @@ found no configuration mistake that the maintainers could identify. The same wor
 later held at `action_required`, with no enterprise policy, no enabled org Actions policy, and an
 unchanged fork-PR approval tier. One of the two runs is
 [public](https://github.com/SteerSpec/strspc-pr-review/actions/runs/30169448476).
+
+A held run gets a job only if a maintainer approves it (**Approve and run**). Left unapproved, which
+is the usual case, it is concluded by GitHub as `failure` with 0 jobs and the annotation *"This run likely failed because of a workflow file issue"*. Of 91 such runs
+in this repository's caller up to 2026-12-11, 78 were concluded within seconds of their PR being merged
+or closed, and the other 13 thirty days after they were held. The workflow file is fine, and the
+`workflow_run` or sweep run still approves the PR, so the only cost is a red mark on the PR. The job
+`if:` cannot prevent it, because the hold applies before any job is created, and `on:` has no actor
+filter. It is not the [`pull_request_target` event policy](#allow-pull_request_target-on-a-public-repo)
+either: `pull_request_review` runs that a person's review starts run normally. Only dropping the
+`pull_request_review` trigger would avoid these runs, at the cost of re-evaluating a PR when a person
+reviews it.
 
 So the wait has to happen inside a run that a non-gated actor started. Set
 `wait-for-copilot-seconds`, and a run started by a non-gated actor, such as **CI completing**, polls

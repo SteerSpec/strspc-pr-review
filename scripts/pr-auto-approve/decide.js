@@ -1955,6 +1955,75 @@ async function decideInner({
 
   reviews = reviews || await loadReviews();
 
+  const testLogins = parseTestLogins(
+    process.env,
+    context.repo,
+    typeof core.warning === 'function' ? core.warning.bind(core) : undefined,
+  );
+  const copilotMatches = makeIsCopilot(testLogins);
+  // Set by every pass of the selector, including the wait loop's reloads, so a
+  // review that errors while we poll still explains the final skip reason.
+  let sawErroredReview = false;
+  // Errored reviews OF THE CURRENT HEAD: the retry budget is per head SHA, and
+  // is recomputed on every pass so it always reflects the latest snapshot.
+  let erroredOnHead = 0;
+  // What the newest of those reviews said happened, for the skip reason.
+  let lastNoReview = { at: -Infinity, cause: 'errored' };
+  const selectCopilotReviews = (rs) => {
+    erroredOnHead = 0;
+    return rs
+      .filter((r) => {
+        if (!copilotMatches(r.user)) return false;
+        const cause = noReviewCause(r);
+        if (cause) {
+          sawErroredReview = true;
+          if (r.commit_id === headSha) erroredOnHead += 1;
+          const at = Date.parse(r.submitted_at || '') || 0;
+          if (at >= lastNoReview.at) lastNoReview = { at, cause };
+          return false;
+        }
+        return r.state !== 'DISMISSED' && r.state !== 'PENDING' && r.submitted_at;
+      })
+      .sort((a, b) => {
+        const at = a.submitted_at ? Date.parse(a.submitted_at) : a.id;
+        const bt = b.submitted_at ? Date.parse(b.submitted_at) : b.id;
+        return at - bt;
+      });
+  };
+  // The rounds threshold stops at high and critical findings in a review of this
+  // very head (APPROVE-042, #211). Shared with the withdrawal below so the two
+  // cannot drift: the withdrawal fires exactly where a fresh run would refuse.
+  // A review of an older commit, or one listing only lower severities, gives 0.
+  const routed = Boolean(promotion || release);
+  const highFindingsOnHead = (rs) => {
+    if (routed || copilotOptional || countRounds(rs) < threshold) return 0;
+    const last = rs[rs.length - 1];
+    return last && last.commit_id === headSha ? countHighFindings(last.body) : 0;
+  };
+  const highFindingsReason = (high) =>
+    `rounds threshold reached, but the latest Copilot review of ${headSha.slice(0, 8)} lists ${high} high or critical finding(s)`;
+
+  // An approval can predate the review that bars it: the bot approved this head
+  // on the rounds threshold while Copilot's latest review was of an older commit,
+  // and Copilot has since reviewed the head itself. Both the reviewDecision gate
+  // and the bot's idempotency check below would return before the rounds rule,
+  // so withdraw here, every bot approval as for a failing check (APPROVE-031),
+  // or the PR stays approved and mergeable over the findings (APPROVE-043).
+  if (BOT_LOGIN) {
+    const high = highFindingsOnHead(selectCopilotReviews(reviews));
+    const approved = reviews.some((r) => r.user && r.user.login === BOT_LOGIN && r.state === 'APPROVED');
+    if (high > 0 && approved) {
+      const reason = highFindingsReason(high);
+      const failed = await withdrawStampedApprovals(
+        () => true,
+        `Withdrawn: the latest Copilot review of ${headSha.slice(0, 8)} lists ${high} high or critical finding(s).`,
+        { unstamped: true, unfound: "the bot's approval over those findings" },
+      );
+      if (failed) return failed;
+      return setDecision('skip', `${reason}; approval withdrawn`, COMMENT.BLOCKING);
+    }
+  }
+
   // GraphQL reviewDecision gate: GitHub's authoritative "is this PR already
   // approved overall?" signal. It reflects branch-protection dismissals — a
   // stale approval invalidated by a new push reads as REVIEW_REQUIRED, not
@@ -2015,41 +2084,6 @@ async function decideInner({
     return setDecision('skip', `bot already approved head ${headSha}`, COMMENT.RESOLVED);
   }
 
-  const testLogins = parseTestLogins(
-    process.env,
-    context.repo,
-    typeof core.warning === 'function' ? core.warning.bind(core) : undefined,
-  );
-  const copilotMatches = makeIsCopilot(testLogins);
-  // Set by every pass of the selector, including the wait loop's reloads, so a
-  // review that errors while we poll still explains the final skip reason.
-  let sawErroredReview = false;
-  // Errored reviews OF THE CURRENT HEAD: the retry budget is per head SHA, and
-  // is recomputed on every pass so it always reflects the latest snapshot.
-  let erroredOnHead = 0;
-  // What the newest of those reviews said happened, for the skip reason.
-  let lastNoReview = { at: -Infinity, cause: 'errored' };
-  const selectCopilotReviews = (rs) => {
-    erroredOnHead = 0;
-    return rs
-      .filter((r) => {
-        if (!copilotMatches(r.user)) return false;
-        const cause = noReviewCause(r);
-        if (cause) {
-          sawErroredReview = true;
-          if (r.commit_id === headSha) erroredOnHead += 1;
-          const at = Date.parse(r.submitted_at || '') || 0;
-          if (at >= lastNoReview.at) lastNoReview = { at, cause };
-          return false;
-        }
-        return r.state !== 'DISMISSED' && r.state !== 'PENDING' && r.submitted_at;
-      })
-      .sort((a, b) => {
-        const at = a.submitted_at ? Date.parse(a.submitted_at) : a.id;
-        const bt = b.submitted_at ? Date.parse(b.submitted_at) : b.id;
-        return at - bt;
-      });
-  };
   let copilotReviews = selectCopilotReviews(reviews);
 
   // Copilot stopped registering a check run on the head SHA (verified
@@ -2149,14 +2183,8 @@ async function decideInner({
     // waiting cannot clear them; someone has to fix them or decide to merge. A
     // review of an older commit, or one listing only lower severities, still
     // passes, so a review that never clears cannot wedge the PR.
-    const high = latest.commit_id === headSha ? countHighFindings(latest.body) : 0;
-    if (high > 0) {
-      return setDecision(
-        'skip',
-        `rounds threshold reached, but the latest Copilot review of ${headSha.slice(0, 8)} lists ${high} high or critical finding(s)`,
-        COMMENT.BLOCKING,
-      );
-    }
+    const high = highFindingsOnHead(copilotReviews);
+    if (high > 0) return setDecision('skip', highFindingsReason(high), COMMENT.BLOCKING);
     reason = `${threshold}-rounds (${countRounds(copilotReviews)} Copilot reviews)`;
   } else {
     // A COMMENTED review is NOT dismissed when a push invalidates approvals, so

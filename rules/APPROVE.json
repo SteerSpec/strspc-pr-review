@@ -6,9 +6,9 @@
     "description": "When the action may approve a pull request, and when it must refuse or take an approval back."
   },
   "rule_set": {
-    "version": "0.1.56",
-    "timestamp": "2026-12-11T11:37:04Z",
-    "hash": "blake3:e568821e6d3daa9ab421877f7e95e7b06596f7b5723532d73b89f1ff342bb3c4"
+    "version": "0.1.57",
+    "timestamp": "2026-12-15T20:33:25Z",
+    "hash": "blake3:8880626fed5e7a5583e65e545f98b0135b6aa8fc67aa119be2c1a490c3aad45b"
   },
   "rules": [
     {
@@ -387,6 +387,15 @@
       "body": "The action MUST NOT approve a pull request on its rounds threshold while the latest Copilot review covers the current head commit and lists an open or previously missed finding of high or critical severity.",
       "added_by": "github:pleberre",
       "added_at": "2026-12-11",
+      "supersedes": null
+    },
+    {
+      "id": "APPROVE-043",
+      "revision": 0,
+      "state": "D",
+      "body": "The action MUST withdraw every approval of a pull request by the bot when APPROVE-042 bars approving it, even if the bot has already approved the current head commit.",
+      "added_by": "github:pleberre",
+      "added_at": "2026-12-15",
       "supersedes": null
     }
   ],

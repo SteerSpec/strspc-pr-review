@@ -64,11 +64,16 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           # Only a PR whose head is still the run's commit had its gate blocked:
           # after a newer push, the e2e checks sit on a commit the PR no longer has.
-          prs=$(gh pr list --head "$BRANCH" --state open --json number,headRefOid \
-            --jq '[.[] | select(.headRefOid == env.SHA) | "#\(.number)"] | join(" ")')
+          # A failed lookup fails the job: read as "no PR", it would pass silently
+          # and leave the PR waiting for the hourly sweep.
+          if ! prs=$(gh pr list --head "$BRANCH" --state open --json number,headRefOid \
+            --jq '[.[] | select(.headRefOid == env.SHA) | "#\(.number)"] | join(" ")'); then
+            echo "::error::Could not list the open PRs for $BRANCH."
+            exit 1
+          fi
           if [ -z "$prs" ]; then
             echo "No open PR has $SHA ($BRANCH) as its head: nothing to re-evaluate."
             exit 0

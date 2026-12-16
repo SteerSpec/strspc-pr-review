@@ -147,17 +147,22 @@ and a workflow you never saw run is one you will not think to list.
 
 **Add the workflows a ruleset requires.** An organization's required workflow (in SteerSpec,
 `strspc required`) gates PRs but is not a file in `.github/workflows/`. GitHub raises `workflow_run`
-for it like any other workflow, so list its `name:`. This prints each one's name:
+for it like any other workflow, so list its `name:`. A ruleset can apply to some branches only, so run
+this for every branch your PRs target (each one in `STRSPC_PR_AUTO_APPROVE_BASE_BRANCH`). It prints
+each required workflow's name:
 
 ```bash
-gh api repos/<owner>/<repo>/rules/branches/<default branch> \
+gh api repos/<owner>/<repo>/rules/branches/<base branch> \
   --jq '.[] | select(.type=="workflows") | .parameters.workflows[]
         | "repositories/\(.repository_id)/contents/\(.path)" + (if .ref then "?ref=\(.ref)" else "" end)' |
   while read -r url; do
-    gh api "$url" --jq .content | base64 -d |
-      sed -n -E "s/^name:[[:space:]]*[\"']?([^\"']*)[\"']?[[:space:]]*$/\\1/p" | head -n1
+    gh api -H 'Accept: application/vnd.github.raw' "$url" |
+      sed -n -E -e "/^name:/{s/^name:[[:space:]]*//;s/[[:space:]]*\$//;s/^\"(.*)\"\$/\\1/;s/^'(.*)'\$/\\1/;p;q;}"
   done
 ```
+
+The raw media type saves decoding the file, and the `sed` drops only a pair of outer quotes, so a
+name with a quote inside it comes out whole.
 
 ```bash
 find .github/workflows -maxdepth 1 \( -name '*.yml' -o -name '*.yaml' \) | while read -r f; do

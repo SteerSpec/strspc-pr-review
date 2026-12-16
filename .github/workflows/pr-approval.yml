@@ -1,0 +1,164 @@
+name: PR Approval
+
+# Copied from SteerSpec/strspc-pr-approval templates/pr-approval.yml (v1.5.1).
+# Changes: the action is pinned to a commit SHA, not @v1, because this step runs
+# with PR_APPROVAL_BOT_TOKEN and a moved tag must not change its code; and
+# workflow_run lists this repository's PR workflows.
+# Bump the SHA, its version comment and the preset SHA in .strspc/pr-approval.yml
+# together.
+#
+# The rollout starts in dry-run (repo variable STRSPC_PR_APPROVAL_DRY_RUN=true):
+# the action reports what it would do without approving. strspc-pr-review keeps
+# handling promotions and releases until the rollout's live stage hands them over.
+#
+# WHAT DECIDES IS THE POLICY FILE, not this workflow: it is read from the PR's
+# base branch, so a PR can never change the rules that judge it. This workflow
+# only wires events and tokens.
+#
+# Variables (org level, overridable per repo; `gh variable set NAME --org <org>`):
+#   STRSPC_PR_APPROVAL_BOT_LOGIN  login of the approving account (required)
+#   STRSPC_PR_APPROVAL_DRY_RUN    'true' to report without writing (start here)
+#   STRSPC_PR_APPROVAL_MERGE      'true' to mint the App token merges need
+# Secrets:
+#   PR_APPROVAL_BOT_TOKEN         PAT of the approving account (Pull requests: write).
+#                                 Prefer an account and secret of its own, not the
+#                                 ones strspc-pr-review approves with (docs/usage.md)
+#   STEERSPEC_APP_ID / STEERSPEC_PRIVATE_KEY   GitHub App used to merge (only with MERGE)
+
+on:
+  # SECURITY: pull_request_target, NOT pull_request. For a same-repo PR the
+  # pull_request event runs the workflow from the PR's head with secrets in
+  # scope; pull_request_target runs the definition from the default branch.
+  # The usual footgun (checking out and running PR code with secrets) does not
+  # apply: this workflow checks nothing out. If you add a checkout, stop.
+  pull_request_target:
+    types: [opened, ready_for_review, synchronize, reopened, edited, labeled, unlabeled]
+  # Re-evaluates after a human review (a change request, a dismissal).
+  pull_request_review:
+    types: [submitted, dismissed]
+  # Checks posted by third-party apps. Checks made by your own Actions
+  # workflows do NOT raise check_run for other workflows; see workflow_run.
+  check_run:
+    types: [completed]
+  # REQUIRED IF YOUR CI IS GITHUB ACTIONS: list every workflow that gates PRs,
+  # by its `name:`. Whichever finishes last is the run that sees every check
+  # complete, so a workflow left out is a PR that is never re-evaluated.
+  # 'strspc required' is the org's required workflow (ruleset strspc-gate): it
+  # is not a file here, but it gates every PR and often finishes last.
+  workflow_run:
+    workflows:
+      - 'Test PR Auto-Approve Decision Logic'
+      - 'E2E'
+      - 'E2E Copilot'
+      - 'strspc required'
+    types: [completed]
+  # THE SWEEP: the fallback for an event that never arrives. The run that
+  # Copilot's review starts is held at 'action_required', and CI's workflow_run
+  # can go missing, so a PR may wait until someone pushes. On each tick, and on
+  # a manual run from the Actions tab, the action evaluates every open PR the
+  # job if: below would admit, one after another, under the same policy.
+  #
+  # Cost: one short run per tick (some 720 minutes a month at this hourly cron on
+  # a private repo), plus a dozen API calls per open PR. GitHub runs schedules
+  # from the default branch's copy of this file only, can start them late, and
+  # disables them in a public repo with no activity for 60 days. Delete
+  # `schedule:` to keep only the manual run. The minute differs from
+  # strspc-pr-review's sweep ('23 * * * *') so the two rarely overlap.
+  schedule:
+    - cron: '53 * * * *'
+  workflow_dispatch:
+
+jobs:
+  # A unique job id: check runs are named after it, and both the if: below and
+  # the action ignore unfinished runs of that name as their own.
+  strspc-pr-approval:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      # Reads the workflow run behind an unfinished `auto-approve` check, to tell
+      # strspc-pr-review's job from CI of the same name.
+      actions: read
+      # Reads the commit statuses before merging a PR GitHub calls unstable.
+      statuses: read
+    # Serialize runs per PR. Sweeps share one group of their own and are never
+    # cancelled: a sweep stopped halfway leaves the rest of its PRs for the next
+    # tick, and a sweep never cancels a PR's own run.
+    concurrency:
+      group: >-
+        pr-approval-${{ github.repository }}-${{
+          github.event.pull_request.number ||
+          github.event.check_run.pull_requests[0].number ||
+          github.event.workflow_run.pull_requests[0].number ||
+          ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'sweep') ||
+          github.run_id
+        }}
+      cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
+    # The fork guard is REQUIRED: under pull_request_target a fork PR would
+    # otherwise run with your secrets. Every PR branch carries one: the head repo
+    # must be this repo, or for check_run the PR's head repo id must equal its
+    # base repo id (check_run.pull_requests is normally empty for a fork head,
+    # but the guard does not rely on that; the action rejects a fork PR too). The actor guard stops the bot's own
+    # review from re-triggering this job; keep it identical to bot-login below.
+    # Every workflow_run conclusion but skipped re-enters: a check that fails on
+    # an approved head must reach the action so it can withdraw the approval.
+    # A sweep (schedule, workflow_dispatch) applies the draft and fork gates to
+    # each PR itself. A dispatch runs the copy of this file on the ref it names,
+    # so only a dispatch of the default branch is admitted: a sweep always runs
+    # the reviewed definition. That stops a mistaken or stale dispatch; it is no
+    # secret boundary on its own, since whoever can push a branch can run a
+    # workflow of their own with this repo's secrets (`on: push`).
+    if: >-
+      (
+        (
+          github.event_name == 'pull_request_target' ||
+          (
+            github.event_name == 'pull_request_review' &&
+            github.actor != vars.STRSPC_PR_APPROVAL_BOT_LOGIN
+          )
+        ) &&
+        github.event.pull_request.draft == false &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      ) || (
+        github.event_name == 'check_run' &&
+        github.event.check_run.name != 'strspc-pr-approval' &&
+        github.event.check_run.pull_requests[0] != null &&
+        github.event.check_run.pull_requests[0].head.repo.id == github.event.check_run.pull_requests[0].base.repo.id
+      ) || (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion != 'skipped' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.pull_requests[0] != null
+      ) ||
+      github.event_name == 'schedule' ||
+      (
+        github.event_name == 'workflow_dispatch' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      )
+    steps:
+      # The merge token. A GitHub App, not GITHUB_TOKEN: a merge made with
+      # GITHUB_TOKEN starts no workflow, so release-please would never run after
+      # a promotion. Scoped to this repository and to what a merge needs.
+      - name: Mint the merge token
+        id: app
+        if: vars.STRSPC_PR_APPROVAL_MERGE == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.STEERSPEC_APP_ID }}
+          private-key: ${{ secrets.STEERSPEC_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Pinned to a commit SHA, not @v1: see the top of this file.
+      - uses: SteerSpec/strspc-pr-approval@70e0004b05e2e4a373d4a75fa6557e464b7f0c50 # v1.5.1
+        with:
+          bot-login: ${{ vars.STRSPC_PR_APPROVAL_BOT_LOGIN }}
+          approve-token: ${{ secrets.PR_APPROVAL_BOT_TOKEN }}
+          merge-token: ${{ steps.app.outputs.token }}
+          dry-run: ${{ vars.STRSPC_PR_APPROVAL_DRY_RUN }}
+          allow-no-checks: ${{ vars.STRSPC_PR_APPROVAL_ALLOW_NO_CHECKS }}
+          # A private central policy repository needs its own read token:
+          # policy-token: ${{ secrets.POLICY_READ_TOKEN }}
+          # strspc-pr-review's caller, if it is not .github/workflows/auto-approve.yml:
+          # companion-workflow: .github/workflows/<its file>.yml

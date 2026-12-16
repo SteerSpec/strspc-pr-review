@@ -145,6 +145,20 @@ workflow_run:
 caller usually touches only `.github/workflows/`, so any path-filtered workflow stays silent on it —
 and a workflow you never saw run is one you will not think to list.
 
+**Add the workflows a ruleset requires.** An organization's required workflow (in SteerSpec,
+`strspc required`) gates PRs but is not a file in `.github/workflows/`. GitHub raises `workflow_run`
+for it like any other workflow, so list its `name:`. This prints each one's name:
+
+```bash
+gh api repos/<owner>/<repo>/rules/branches/<default branch> \
+  --jq '.[] | select(.type=="workflows") | .parameters.workflows[]
+        | "repositories/\(.repository_id)/contents/\(.path)" + (if .ref then "?ref=\(.ref)" else "" end)' |
+  while read -r url; do
+    gh api "$url" --jq .content | base64 -d |
+      sed -n -E "s/^name:[[:space:]]*[\"']?([^\"']*)[\"']?[[:space:]]*$/\\1/p" | head -n1
+  done
+```
+
 ```bash
 find .github/workflows -maxdepth 1 \( -name '*.yml' -o -name '*.yaml' \) | while read -r f; do
   grep -q 'pull_request' "$f" && echo "$f — $(grep -m1 '^name:' "$f")"

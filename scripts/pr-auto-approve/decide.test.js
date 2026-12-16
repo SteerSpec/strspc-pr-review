@@ -6632,6 +6632,32 @@ test('required checks: with no check run at all, a passed required status still 
   assert.equal(result.reason, 'no checks on head SHA yet');
 });
 
+// A commit status has no app identity, so it cannot prove that the app a
+// required check is pinned to ever ran.
+test('required checks: a green status does not stand for a check pinned to an app', async () => {
+  const core = makeCore();
+  const { github, calls } = makeApprovableGithub({
+    branchRules: [requiredRule({ context: 'CI', integration_id: 15368 })],
+    statuses: [{ context: 'CI', state: 'success' }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.decision, 'skip');
+  assert.equal(result.reason, 'required check not reported yet: CI');
+  assert.equal(calls.createReview.length, 0);
+  assert.equal(calls.status.length, 0, 'statuses are not read for a pinned check');
+});
+
+test('required checks: the same context required pinned and unpinned needs the pinned app\'s check run', async () => {
+  const core = makeCore();
+  const { github } = makeApprovableGithub({
+    branchRules: [requiredRule({ context: 'CI', integration_id: 15368 }, 'lint')],
+    classicRequired: { enforcement_level: 'everyone', contexts: ['CI'], checks: [] },
+    statuses: [{ context: 'CI', state: 'success' }, { context: 'lint', state: 'success' }],
+  });
+  const result = await decide({ github, core, context: makeContext() });
+  assert.equal(result.reason, 'required check not reported yet: CI');
+});
+
 test('required checks: statuses that cannot be read leave the check unreported, and say what to grant', async () => {
   const core = makeCore();
   const { github, calls } = makeApprovableGithub({ branchRules: [requiredRule('license/cla')], statusImpl: refused(403) });

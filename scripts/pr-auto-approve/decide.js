@@ -2074,19 +2074,24 @@ async function decideInner({
     if (unreported.length > 0) {
       // A commit status can report a required check instead of a check run.
       // Only a successful one stands for it: status-based CI registers as
-      // pending before it has run.
+      // pending before it has run. Only for a check not pinned to an app: a
+      // status carries no app identity, so it cannot prove the pinned app ran.
       let hint = '';
       let unpassed = [];
-      try {
-        const statuses = await fetchCommitStatuses({ github, owner, repo, headSha });
-        const statusOf = (context) => statuses.find((st) => st && st.context === context);
-        unpassed = unreported.filter(({ context }) => statusOf(context) && statusOf(context).state !== 'success')
-          .map(({ context }) => `${context} (${statusOf(context).state})`);
-        unreported = unreported.filter(({ context }) => !statusOf(context));
-      } catch (err) {
-        if (!err || !REQUIRED_READ_REFUSED.has(err.status)) throw err;
-        // Unreadable, so not known to be there: the safe reading is pending.
-        hint = ` — reading commit statuses was refused (${err.status}); grant \`statuses: read\` to this job`;
+      const pinned = unreported.filter(({ appId }) => appId !== null);
+      const unpinned = unreported.filter(({ appId }) => appId === null);
+      if (unpinned.length > 0) {
+        try {
+          const statuses = await fetchCommitStatuses({ github, owner, repo, headSha });
+          const statusOf = (context) => statuses.find((st) => st && st.context === context);
+          unpassed = unpinned.filter(({ context }) => statusOf(context) && statusOf(context).state !== 'success')
+            .map(({ context }) => `${context} (${statusOf(context).state})`);
+          unreported = [...pinned, ...unpinned.filter(({ context }) => !statusOf(context))];
+        } catch (err) {
+          if (!err || !REQUIRED_READ_REFUSED.has(err.status)) throw err;
+          // Unreadable, so not known to be there: the safe reading is pending.
+          hint = ` — reading commit statuses was refused (${err.status}); grant \`statuses: read\` to this job`;
+        }
       }
       const names = (list) => [...new Set(list)].join(', ');
       if (unreported.length > 0) {

@@ -75,7 +75,9 @@ missing re-review can wedge a PR forever. It stops at one thing: when Copilot's 
 the current head and lists a high or critical finding, open or previously missed, the action skips.
 Waiting can't clear that, since no re-review is missing: fix the finding and push, or have a human
 approve. A review of an older commit, or one listing only medium and low findings, still lets the
-rounds rule approve.
+rounds rule approve. If the bot approved the PR before that review arrived, for instance on the rounds
+threshold while Copilot's latest review was of an older commit, the action withdraws every bot
+approval of the PR and skips with `; approval withdrawn` added to the reason.
 
 > [!WARNING]
 > `rounds-threshold` tunes that escape hatch, so setting it to `1` makes *every* Copilot review

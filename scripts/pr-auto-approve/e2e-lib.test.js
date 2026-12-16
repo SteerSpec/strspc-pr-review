@@ -160,3 +160,45 @@ test('a command run as the bot passes its token to every attempt', { skip }, () 
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.calls.map((c) => c.token), ['bot-token', 'bot-token']);
 });
+
+// Reading a branch that was created moments earlier can 404 for a while: the
+// release scenarios create one with the admin token and commit to it as the bot.
+const REF_404 = [1, '{"message":"Not Found"}', 'gh: Not Found (HTTP 404)\n'];
+const REF = [0, 'abc123\n', ''];
+const REF_ENV = { E2E_REPO: 'o/r', E2E_REF_RETRY_DELAY: '0' };
+const refReads = (r) => r.calls.filter((c) => c.args[1] === 'repos/o/r/git/ref/heads/rel').length;
+
+test('commit_file retries a 404 on a just-created branch, then commits on its head', { skip }, () => {
+  const r = run([REF_404, REF_404, REF, [0, '{}', '']], 'commit_file rel a.txt hi msg', { env: REF_ENV });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(refReads(r), 3);
+  assert.equal(JSON.parse(r.calls[3].stdin).variables.i.expectedHeadOid, 'abc123');
+});
+
+test('commit_dir and delete_file retry a 404 on the branch the same way', { skip }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-dir-'));
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'hi');
+  const d = run([REF_404, REF, [0, 'def456\n', '']], `commit_dir rel "${dir}" msg`, { env: REF_ENV });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(d.status, 0, d.stderr);
+  assert.equal(refReads(d), 2);
+  const x = run([REF_404, REF, [0, '{}', '']], 'delete_file rel a.txt msg', { env: REF_ENV });
+  assert.equal(x.status, 0, x.stderr);
+  assert.equal(refReads(x), 2);
+});
+
+test('a branch that stays 404 fails after E2E_REF_TRIES reads, naming the branch', { skip }, () => {
+  const r = run([REF_404], 'commit_file rel a.txt hi msg', { env: { ...REF_ENV, E2E_REF_TRIES: '4' } });
+  assert.equal(r.status, 1);
+  assert.equal(refReads(r), 4);
+  assert.match(r.stderr, /could not read branch rel in o\/r, gave up after 4 of 4 reads/);
+  assert.equal(r.calls.length, 4, 'no commit is attempted');
+});
+
+test('a ref read that fails with anything but a 404 is not retried', { skip }, () => {
+  const r = run([[1, '', 'gh: Forbidden (HTTP 403)\n'], REF], 'commit_file rel a.txt hi msg', { env: REF_ENV });
+  assert.equal(r.status, 1);
+  assert.equal(refReads(r), 1);
+  assert.match(r.stderr, /HTTP 403/);
+  assert.match(r.stderr, /could not read branch rel in o\/r, gave up after 1 of 5 reads/);
+});

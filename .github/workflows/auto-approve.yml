@@ -115,7 +115,7 @@ jobs:
       # tell that job from CI of the same name (APPROVE-038).
       actions: read
       # Reads the head's commit statuses when a required check of the base has no
-      # check run, since a status can report it instead (APPROVE-043).
+      # check run, since a status can report it instead (APPROVE-044).
       statuses: read
     # One group per PR, so a newer event run cancels an older one. That cancel is
     # not atomic and a sweep has its own group, so two runs can still overlap on

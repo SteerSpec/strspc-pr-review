@@ -206,7 +206,7 @@ scenario_base_near_match() {
 # Needs the `required` profile, and the ruleset sandbox.sh setup puts on
 # e2e-required: it requires a check nothing reports. CI goes green and its
 # workflow_run evaluates a type-0 PR, which nothing else would hold, so only
-# APPROVE-043 can refuse it (strspc-pr-review-eaj: a release PR approved on a
+# APPROVE-044 can refuse it (strspc-pr-review-eaj: a release PR approved on a
 # fast third-party check before GitHub Actions had created CI's checks).
 scenario_required_check_unreported() {
   local saved="$BASE_BRANCH" main_sha
@@ -294,6 +294,25 @@ scenario_rounds_high_findings() {
   post_review_with_comment "$PR_NUM" "round 2"
   post_review "$PR_NUM" COMMENT "$(fixture captured/2026-11-22-rounds-high-findings)"
   expect_outcome "$PR_NUM"
+}
+
+# An approval of the head must not outlive a later review of that head listing
+# high findings (APPROVE-043): the idempotency check used to return first. The
+# three plain rounds approve the head; the fourth, of the same head, is the real
+# review body from SteerSpec/strspc-manager#373. The withdrawal itself is the
+# proof; the reason is the APPROVE-042 prefix, which a later run also reports.
+scenario_rounds_high_withdraws() {
+  open_pr rounds-high-withdraws "e2e: high findings after a rounds approval"
+  wait_for_ci "$PR_NUM"
+  post_review_with_comment "$PR_NUM" "round 1"
+  post_review_with_comment "$PR_NUM" "round 2"
+  post_review_with_comment "$PR_NUM" "round 3"
+  wait_for_approval "$PR_NUM" || fail "$SCENARIO: no initial approval"
+  local since
+  since=$(now_utc)
+  post_review "$PR_NUM" COMMENT "$(fixture captured/2026-11-22-rounds-high-findings)"
+  wait_approval_withdrawn "$PR_NUM" || fail "$SCENARIO: approval still stands"
+  expect_outcome "$PR_NUM" "$since"
 }
 
 scenario_changes_requested() {

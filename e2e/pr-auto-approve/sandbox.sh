@@ -87,7 +87,7 @@ copilot_ruleset() { # name
 }
 
 # required-check-unreported's base: a branch that requires a check nothing ever
-# reports, so a PR into it can only be held by APPROVE-043. Its own branch, because
+# reports, so a PR into it can only be held by APPROVE-044. Its own branch, because
 # on main or develop the check would hold every scenario's merge.
 REQUIRED_BASE=e2e-required
 REQUIRED_CHECK=e2e-never-reported

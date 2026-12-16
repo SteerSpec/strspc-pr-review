@@ -228,8 +228,8 @@ later held at `action_required`, with no enterprise policy, no enabled org Actio
 unchanged fork-PR approval tier. One of the two runs is
 [public](https://github.com/SteerSpec/strspc-pr-review/actions/runs/30169448476).
 
-A held run is never approved, so it never gets a job. GitHub later concludes it as `failure` with 0
-jobs and the annotation *"This run likely failed because of a workflow file issue"*. Of 91 such runs
+A held run gets a job only if a maintainer approves it (**Approve and run**). Left unapproved, which
+is the usual case, it is concluded by GitHub as `failure` with 0 jobs and the annotation *"This run likely failed because of a workflow file issue"*. Of 91 such runs
 in this repository's caller up to 2026-12-11, 78 were concluded within seconds of their PR being merged
 or closed, and the other 13 thirty days after they were held. The workflow file is fine, and the
 `workflow_run` or sweep run still approves the PR, so the only cost is a red mark on the PR. The job

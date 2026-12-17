@@ -8,8 +8,8 @@
   "dependencies": [
     {
       "realm_id": "dev.steerspec.core",
-      "version": "1.34.0",
-      "source": "github://SteerSpec/strspc-rules@v1.34.0/rules/core"
+      "version": "1.36.0",
+      "source": "github://SteerSpec/strspc-rules@v1.36.0/rules/core"
     }
   ],
   "rule_identifier_format": null

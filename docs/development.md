@@ -57,6 +57,7 @@ strspc-pr-review/
         ├── auto-approve.yml          # this repo running the action on itself
         ├── e2e.yml                   # synthetic e2e suite, required on main
         ├── e2e-copilot.yml           # real-Copilot e2e tier, on promotions into main
+        ├── e2e-reevaluate.yml        # after a dispatched e2e run, sweeps so its PR is evaluated again
         ├── pr-auto-approve.yml       # reusable workflow, deprecated, kept for compatibility
         ├── test-pr-auto-approve.yml  # CI: tests, actionlint, shellcheck, issue forms, PR title
         ├── token-check.yml           # dispatch: fingerprints and probes the e2e tokens

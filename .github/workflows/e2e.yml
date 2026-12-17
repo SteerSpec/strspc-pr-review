@@ -8,6 +8,9 @@ name: E2E
 # Only on PRs into main and on demand: the suite takes too long for PRs into
 # develop. On main it is the gate on a release. To check a branch before that,
 # dispatch this workflow on it, with scenarios to run only some.
+# A dispatched run's checks land on the branch's head, so they hold its PR's
+# auto-approve until they finish, and its workflow_run names no PR:
+# e2e-reevaluate.yml then starts the sweep that evaluates the PR again.
 #
 # One job per group in scenarios.json, one after another, so "Re-run failed jobs"
 # repeats only the groups that failed. The e2e job then reports them as one check,

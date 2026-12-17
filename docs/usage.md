@@ -202,6 +202,9 @@ them by reading `.github/workflows/`, not by watching what ran on the PR that ad
 usually touches only `.github/workflows/`, so a path-filtered workflow stays silent on it and looks
 like it doesn't exist. Watch for the array form (`on: [push, pull_request]`) too. The
 [`pr-auto-approve-setup`](../skills/pr-auto-approve-setup/SKILL.md) skill has the enumeration command.
+List the workflows a ruleset requires as well (in SteerSpec, `strspc required`): they gate PRs but are
+not files in `.github/workflows/`, so reading that folder misses them. The setup skill shows how to
+find their names.
 
 The template ships all three pieces wired up. Keep both the `workflow_run` branch in the job `if:` and
 `github.event.workflow_run.pull_requests[0].number ||` in the concurrency group. The `if:` branch's

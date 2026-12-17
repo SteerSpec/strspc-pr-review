@@ -61,8 +61,9 @@ The rollout showed these differ per repo and are the usual cause of a caller tha
   handles so this action leaves them alone. The `..._PROMOTION_BRANCHES`, `..._RELEASE_BRANCHES` and
   `..._RELEASE_AUTHOR` variables still work but are deprecated and go in v2.
 - **Gating workflow names** in `workflow_run.workflows` — use that repo's real workflow `name:`
-  values, and list **all** PR-gating workflows. Each fires its own event, and only the last to
-  finish will see every other check complete.
+  values, and list **all** PR-gating workflows, including those a ruleset requires (in SteerSpec,
+  `strspc required`), which are not files in the repo. Each fires its own event, and only the last
+  to finish will see every other check complete.
 - **Bot token secret name** — the template reads `secrets.BOT_GITHUB_TOKEN`; keep whatever name
   the repo already uses (SteerSpec callers use `secrets.BOT_TOKEN`). A wrong name reaches the
   action as an empty token.

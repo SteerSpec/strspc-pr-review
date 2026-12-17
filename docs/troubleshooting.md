@@ -65,6 +65,10 @@ The release path is deprecated and goes in v2.
 | -------- | ------------- |
 | `check still running: <name>`<br>`no checks on head SHA yet` | CI hasn't finished. The action re-runs when it completes: through `workflow_run` for GitHub Actions CI, or `check_run` for third-party checks. If it never re-runs, see [If your CI is GitHub Actions](usage.md#if-your-ci-is-github-actions-you-need-workflow_run) |
 | `failing check: <name> (<conclusion>)` | That check didn't pass. Fix CI: approval requires all checks green. An earlier bot approval of the PR is withdrawn |
+| `required check not reported yet: <name>, …` | The base branch's rulesets or branch protection require that check, and nothing on the head reports it yet: GitHub Actions creates a workflow's checks only once its run is queued, which can be a minute after a faster third-party check has passed. The action re-runs when CI completes. If the check never appears (a path filter, a renamed job), GitHub won't let the PR merge either: fix the workflow or the rule (APPROVE-044) |
+| `required check not passed yet: <name> (<state>), …` | A check the base requires is reported by a commit status, and its latest state isn't `success`: `pending` while it runs, `failure` or `error` once it has failed. Unlike a failing check run, this doesn't withdraw an earlier approval |
+| `… — reading commit statuses was refused (403); grant \`statuses: read\` …` | A required check has no check run, and the caller's job can't read commit statuses to look for it there. Add `statuses: read` under the job's `permissions:`, or re-sync the caller from the template |
+| `…; required checks: the rulesets of <base> (403) could not be read, …` | The action couldn't read which checks the base requires, so it gated only the checks already on the head, as before APPROVE-044. Rulesets need only metadata access and branch protection `contents: read`; a 404 usually means the token can't see the repository |
 
 ### The PR changed during the run
 

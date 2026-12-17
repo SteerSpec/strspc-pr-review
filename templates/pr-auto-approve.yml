@@ -75,6 +75,10 @@ on:
   # filters — a workflow filtered to src/** runs on every real PR and none of
   # your test ones. Omitting it fails silently and late.
   #
+  # A workflow a ruleset requires (an organization's required workflow) gates
+  # PRs too, but it is not a file in .github/workflows/: list its `name:` as
+  # well. The pr-auto-approve-setup skill shows how to find it.
+  #
   # Then also OR the workflow_run branch into the job if: below (already
   # included) and keep `github.event.workflow_run.pull_requests[0].number ||` in
   # the concurrency group. Delete this trigger only if all your gating checks
@@ -110,6 +114,9 @@ jobs:
       # Reads the workflow run behind an unfinished strspc-pr-approval check, to
       # tell that job from CI of the same name (APPROVE-038).
       actions: read
+      # Reads the head's commit statuses when a required check of the base has no
+      # check run, since a status can report it instead (APPROVE-044).
+      statuses: read
     # One group per PR, so a newer event run cancels an older one. That cancel is
     # not atomic and a sweep has its own group, so two runs can still overlap on
     # one PR; after approving, the action re-reads the PR and its checks and

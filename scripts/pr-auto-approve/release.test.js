@@ -91,6 +91,9 @@ function makeRepo({
       checks: { listForRef: async () => ({ data: { total_count: checkRuns.length, check_runs: checkRuns } }) },
       git: { getRef: async () => ({ data: { object: { sha: tip } } }) },
       repos: {
+        // The base has no required checks (APPROVE-044).
+        getBranchRules: async () => ({ data: [] }),
+        getBranch: async () => ({ data: { protection: { enabled: false } } }),
         getContent: async (args) => {
           calls.getContent.push(args);
           if (configError) throw configError;

@@ -86,6 +86,22 @@ copilot_ruleset() { # name
       parameters: {review_on_push: true, review_draft_pull_requests: false}}]}'
 }
 
+# required-check-unreported's base: a branch that requires a check nothing ever
+# reports, so a PR into it can only be held by APPROVE-044. Its own branch, because
+# on main or develop the check would hold every scenario's merge.
+REQUIRED_BASE=e2e-required
+REQUIRED_CHECK=e2e-never-reported
+required_checks_ruleset() { # name
+  jq -n --arg name "$1" --arg ref "refs/heads/$REQUIRED_BASE" --arg check "$REQUIRED_CHECK" '{
+    name: $name, target: "branch", enforcement: "active",
+    bypass_actors: [{actor_id: null, actor_type: "EnterpriseOwner", bypass_mode: "always"}],
+    conditions: {ref_name: {include: [$ref], exclude: []}},
+    rules: [{type: "required_status_checks", parameters: {
+      strict_required_status_checks_policy: false,
+      do_not_enforce_on_create: true,
+      required_status_checks: [{context: $check}]}}]}'
+}
+
 # Writes the whole definition either way, so a re-run repairs a ruleset that has
 # drifted instead of accepting anything with the right name. $1 builds it, from
 # the rest of the arguments, the first of which is its name.
@@ -125,6 +141,7 @@ setup() {
   else
     ensure_ruleset ruleset pr-mandatory-main refs/heads/main 1 '["merge"]'
     ensure_ruleset ruleset pr-mandatory-develop refs/heads/develop 1 '["squash"]'
+    ensure_ruleset required_checks_ruleset required-check-unreported
   fi
 }
 
@@ -180,11 +197,12 @@ name: CI
 # The caller's workflow_run trigger matches this workflow by NAME, so keep it
 # literally "CI". It only has to give the e2e harness a check to wait for.
 # edited: ci-fail-withdraws retitles an approved PR to make this check fail on
-# the same head.
+# the same head. e2e-required: required-check-unreported needs a green check
+# beside the required one that never comes.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-    branches: [main, develop]
+    branches: [main, develop, e2e-required]
 
 permissions:
   contents: read
@@ -307,6 +325,10 @@ reset_prs() {
   # scenario refuses to start while it exists, so a copy here was left by a run.
   if has_branch mai; then
     gh api -X DELETE "repos/$REPO/git/refs/heads/mai" >/dev/null
+  fi
+  # required-check-unreported's base, reserved the same way.
+  if has_branch "$REQUIRED_BASE"; then
+    gh api -X DELETE "repos/$REPO/git/refs/heads/$REQUIRED_BASE" >/dev/null
   fi
 }
 

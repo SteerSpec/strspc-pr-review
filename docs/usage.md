@@ -32,6 +32,7 @@ jobs:
       contents: read
       checks: read
       actions: read
+      statuses: read
     # concurrency and if: omitted here, keep them from the template
     steps:
       # @v1 takes every v1.x release; to review each upgrade, pin a commit SHA
@@ -53,7 +54,7 @@ Two tokens do different jobs, and the split matters:
 | Token | Used for | Needs |
 | ----- | -------- | ----- |
 | `bot-github-token` | Posting the approval, and dismissing the bot's own approval | `Pull requests: write` |
-| [`github-token`](inputs.md#tokens), default `GITHUB_TOKEN` | Every read: check runs, the PR, its reviews, changed files | `checks: read`, `contents: read`, `actions: read` (to tell strspc-pr-approval's job from CI, APPROVE-038), and `pull-requests: write` for the review request and the dismissal fallback |
+| [`github-token`](inputs.md#tokens), default `GITHUB_TOKEN` | Every read: check runs, the PR, its reviews, changed files | `checks: read`, `contents: read`, `actions: read` (to tell strspc-pr-approval's job from CI, APPROVE-038), `statuses: read` (for a required check of the base reported as a commit status, APPROVE-044), and `pull-requests: write` for the review request and the dismissal fallback |
 
 Listing check runs needs the **`Checks`** permission, and fine-grained PATs can't be granted it. A PAT
 doing the reading works on public repositories, where check runs are readable without it, and fails
@@ -201,6 +202,9 @@ them by reading `.github/workflows/`, not by watching what ran on the PR that ad
 usually touches only `.github/workflows/`, so a path-filtered workflow stays silent on it and looks
 like it doesn't exist. Watch for the array form (`on: [push, pull_request]`) too. The
 [`pr-auto-approve-setup`](../skills/pr-auto-approve-setup/SKILL.md) skill has the enumeration command.
+List the workflows a ruleset requires as well (in SteerSpec, `strspc required`): they gate PRs but are
+not files in `.github/workflows/`, so reading that folder misses them. The setup skill shows how to
+find their names.
 
 The template ships all three pieces wired up. Keep both the `workflow_run` branch in the job `if:` and
 `github.event.workflow_run.pull_requests[0].number ||` in the concurrency group. The `if:` branch's

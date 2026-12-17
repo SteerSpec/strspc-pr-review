@@ -203,6 +203,32 @@ scenario_base_near_match() {
   expect_outcome "$PR_NUM"
 }
 
+# Needs the `required` profile, and the ruleset sandbox.sh setup puts on
+# e2e-required: it requires a check nothing reports. CI goes green and its
+# workflow_run evaluates a type-0 PR, which nothing else would hold, so only
+# APPROVE-044 can refuse it (strspc-pr-review-eaj: a release PR approved on a
+# fast third-party check before GitHub Actions had created CI's checks).
+scenario_required_check_unreported() {
+  local saved="$BASE_BRANCH" main_sha
+  if gh api "repos/$REPO/branches/e2e-required" >/dev/null 2>&1; then
+    fail "$SCENARIO: branch e2e-required already exists; sandbox.sh reset removes the harness's copy"
+  fi
+  main_sha=$(gh api "repos/$REPO/git/ref/heads/main" -q .object.sha)
+  gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/e2e-required -f sha="$main_sha" >/dev/null
+  EXTRA_BRANCHES+=(e2e-required)
+  # The ruleset is made by sandbox.sh setup, which CI cannot run. Without it the
+  # PR would be approved, which reads as a regression rather than a missing setup.
+  gh api "repos/$REPO/rules/branches/e2e-required" | jq -e \
+    '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]
+     | index("e2e-never-reported")' >/dev/null \
+    || fail "$SCENARIO: e2e-required requires no e2e-never-reported check; run sandbox.sh setup"
+  BASE_BRANCH=e2e-required
+  open_pr required-check-unreported "chore: e2e required check unreported" "" "docs/e2e-marker.md"
+  BASE_BRANCH="$saved"
+  wait_for_ci "$PR_NUM"
+  expect_outcome "$PR_NUM"
+}
+
 # A body with no verdict overview can't prove the review clean.
 scenario_no_overview() {
   open_pr no-overview "e2e: review with no overview"
